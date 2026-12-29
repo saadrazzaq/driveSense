@@ -1,0 +1,100 @@
+package com.msr.hamraah;
+import android.Manifest; import android.app.Activity; import android.content.*; import android.content.pm.*; import android.graphics.*; import android.graphics.drawable.Drawable; import android.location.LocationManager; import android.media.*; import android.media.session.*; import android.net.Uri; import android.os.*; import android.provider.Settings; import android.util.Base64; import android.view.*; import android.webkit.*; import java.io.*; import java.util.*; import org.json.*;
+public class MainActivity extends Activity implements DriveService.Watcher, Player.Screen {
+    private WebView web; private boolean ready, front; private final Handler main = new Handler(Looper.getMainLooper()); private String songSent = "", artOf = "", art = ""; private volatile MediaController player;
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); web = new WebView(this); web.setBackgroundColor(0xff0b0b14); web.setOverScrollMode(View.OVER_SCROLL_NEVER); web.setHapticFeedbackEnabled(false);
+        WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setTextZoom(100); s.setDomStorageEnabled(true); s.setAllowContentAccess(false);
+        web.setWebViewClient(new WebViewClient() { @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return true; } });
+        web.setWebChromeClient(new WebChromeClient() { @Override public boolean onConsoleMessage(ConsoleMessage m) { if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Logs.event(MainActivity.this, "web", m.message()); return true; } });
+        web.addJavascriptInterface(new Bridge(), "App"); setContentView(web); web.loadUrl("file:///android_asset/index.html");
+        if (Build.VERSION.SDK_INT >= 23) { ArrayList<String> p = new ArrayList<String>(); for (String x : new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}) if (checkSelfPermission(x) != PackageManager.PERMISSION_GRANTED) p.add(x); if (!p.isEmpty()) requestPermissions(p.toArray(new String[0]), 1); }
+    }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { DriveService.start(this); Player.get(this).search(); for (int i = 0; i < r.length; i++) if (p[i].equals(Manifest.permission.ACCESS_FINE_LOCATION) && r[i] != PackageManager.PERMISSION_GRANTED) toast("Without location, HamRaah cannot show your speed."); }
+    @Override protected void onResume() { super.onResume(); front = true; full(); web.onResume(); DriveService.watcher = this; Player.screen = this; DriveService.start(this); main.post(song); }
+    @Override protected void onPause() { front = false; DriveService.watcher = null; Player.screen = null; Player.get(this).remember(); main.removeCallbacks(song); web.onPause(); super.onPause(); }
+    @Override protected void onDestroy() { main.removeCallbacksAndMessages(null); web.destroy(); super.onDestroy(); }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) full(); }
+    private void full() { getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE); }
+    @Override public void onBackPressed() { web.evaluateJavascript("window.HR?HR.back():false", new ValueCallback<String>() { @Override public void onReceiveValue(String v) { if (!"true".equals(v)) moveTaskToBack(true); } }); }
+    @Override public void onTrimMemory(int l) { super.onTrimMemory(l); if (l >= TRIM_MEMORY_RUNNING_LOW && l < TRIM_MEMORY_UI_HIDDEN) Logs.event(this, "memory", "Android is short of memory, level " + l); }
+    private void js(final String s) { main.post(new Runnable() { public void run() { if (ready) web.evaluateJavascript(s, null); } }); }
+    private void toast(String t) { js("HR.toast(" + JSONObject.quote(t) + ")"); }
+    @Override public void gps(String json) { if (front) js("HR.gps(" + json + ")"); }
+    @Override public void songs(int n, boolean searching) { js("HR.songs(" + n + "," + searching + ")"); }
+    private void show(JSONObject o) throws JSONException { Object pos = o.remove("pos"); String s = o.toString(); long n = SystemClock.elapsedRealtime(); if (ready && (!s.equals(songSent) || n - songTime > 8000)) { songSent = s; songTime = n; js("HR.media(" + o.put("pos", pos) + ")"); } }
+    private long songTime;
+    // ---- music
+    private boolean access() { String s = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners"); return s != null && s.contains(getPackageName() + "/"); }
+    private final Runnable song = new Runnable() { @Override public void run() {
+        try {
+            Player mine = Player.get(MainActivity.this); JSONObject o = new JSONObject(); boolean a = access(); MediaController best = null;
+            if (a) for (MediaController c : ((MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE)).getActiveSessions(new ComponentName(MainActivity.this, MediaAccess.class))) { if (getPackageName().equals(c.getPackageName())) continue; if (best == null) best = c; PlaybackState p = c.getPlaybackState(); if (p != null && p.getState() == PlaybackState.STATE_PLAYING) { best = c; break; } }
+            PlaybackState bp = best == null ? null : best.getPlaybackState(); if (mine.playing()) mine.own = true; else if (bp != null && bp.getState() == PlaybackState.STATE_PLAYING) mine.own = false; if (mine.own) { player = null; show(mine.now()); if (front) main.postDelayed(this, 700); return; }
+            player = best; MediaMetadata m = best == null ? null : best.getMetadata();
+            if (m != null) { String t = m.getString(MediaMetadata.METADATA_KEY_TITLE); if (t == null) t = m.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE); PlaybackState p = best.getPlaybackState(); String who = m.getString(MediaMetadata.METADATA_KEY_ARTIST); o.put("title", t).put("artist", who).put("playing", p != null && p.getState() == PlaybackState.STATE_PLAYING);
+                Bitmap i = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART); if (i == null) i = m.getBitmap(MediaMetadata.METADATA_KEY_ART); String k = t + "|" + who + "|" + (i != null); if (!k.equals(artOf)) { artOf = k; art = i == null ? "" : base64(Bitmap.createScaledBitmap(i, 150, 150, true), false); } o.put("art", art); }
+            show(o);
+        } catch (JSONException e) { /* plain values only */ } catch (RuntimeException e) { player = null; }
+        if (front) main.postDelayed(this, 1500);
+    } };
+    /** Shows a change right away instead of at the next look. */
+    private void soon() { main.postDelayed(new Runnable() { public void run() { if (front) { main.removeCallbacks(song); song.run(); } } }, 120); }
+    private static String base64(Bitmap b, boolean png) { ByteArrayOutputStream o = new ByteArrayOutputStream(); b.compress(png ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 85, o); return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP); }
+    // ---- photo of the car
+    private File photo() { return new File(getFilesDir(), "my-car.png"); }
+    private void usePhoto(InputStream in) {
+        Bitmap b = null; try { b = BitmapFactory.decodeStream(in); } catch (OutOfMemoryError e) { /* too large, told below */ } finally { try { in.close(); } catch (IOException e) { /* read already */ } }
+        if (b == null) { toast("This picture cannot be opened. Try a smaller PNG."); return; } int w = b.getWidth(), h = b.getHeight();
+        if (Color.alpha(b.getPixel(0, 0)) > 20 && Color.alpha(b.getPixel(w - 1, 0)) > 20) { toast("This photo still has its background. It needs a cut-out PNG."); return; }
+        float k = Math.min(1f, 800f / Math.max(w, h)); if (k < 1) b = Bitmap.createScaledBitmap(b, Math.round(w * k), Math.round(h * k), true);
+        try { FileOutputStream o = new FileOutputStream(photo()); try { b.compress(Bitmap.CompressFormat.PNG, 100, o); } finally { o.close(); } } catch (IOException e) { toast("The picture could not be saved."); return; }
+        js("HR.photo('" + base64(b, true) + "')"); toast("Your car is on the road themes now.");
+    }
+    @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == 7 && r == RESULT_OK && d != null && d.getData() != null) try { usePhoto(getContentResolver().openInputStream(d.getData())); } catch (IOException e) { toast("This picture cannot be opened."); } catch (SecurityException e) { toast("This picture cannot be opened."); } }
+    private void settings(String action, String help) { try { startActivity(new Intent(action)); } catch (ActivityNotFoundException e) { toast(help); } }
+    private List<ResolveInfo> launchers() { return getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0); }
+    private static String id(ResolveInfo r) { return new ComponentName(r.activityInfo.packageName, r.activityInfo.name).flattenToString(); }
+    /** Everything the screen may ask for. */
+    final class Bridge {
+        @JavascriptInterface public String prefs() { return Prefs.json(MainActivity.this); }
+        @JavascriptInterface public void savePrefs(String j) { try { new JSONObject(j); } catch (JSONException e) { return; } Prefs.of(MainActivity.this).edit().putString("ui", j).apply(); DriveService.settingsChanged = true; }
+        @JavascriptInterface public String version() { return Logs.version(MainActivity.this); }
+        @JavascriptInterface public void log(String k, String t) { Logs.event(MainActivity.this, k, t == null ? "" : t.length() > 1500 ? t.substring(0, 1500) : t); }
+        @JavascriptInterface public String trips() { return Logs.trips(MainActivity.this); }
+        @JavascriptInterface public void wipe() { Logs.wipe(MainActivity.this); }
+        @JavascriptInterface public void ready() { main.post(new Runnable() { public void run() {
+            ready = true; songSent = ""; File f = photo(); if (f.exists()) { Bitmap b = BitmapFactory.decodeFile(f.getPath()); if (b != null) js("HR.photo('" + base64(b, true) + "')"); }
+            LocationManager l = (LocationManager) getSystemService(LOCATION_SERVICE); if (!l.isProviderEnabled(LocationManager.GPS_PROVIDER)) toast("GPS is off. Turn on Location in the panel settings.");
+        } }); }
+        @JavascriptInterface public String apps() { JSONArray a = new JSONArray(); List<ResolveInfo> l = launchers(); final PackageManager p = getPackageManager(); Collections.sort(l, new ResolveInfo.DisplayNameComparator(p)); try { for (ResolveInfo r : l) if (!r.activityInfo.packageName.equals(getPackageName())) a.put(new JSONObject().put("n", String.valueOf(r.loadLabel(p))).put("p", id(r))); } catch (JSONException e) { /* names only */ } return a.toString(); }
+        @JavascriptInterface public String icon(String id) { try { Drawable d = getPackageManager().getActivityIcon(ComponentName.unflattenFromString(id)); Bitmap b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); d.setBounds(0, 0, 96, 96); d.draw(new Canvas(b)); return base64(b, true); } catch (Exception e) { return ""; } }
+        @JavascriptInterface public boolean launch(String id) { try { ComponentName c = ComponentName.unflattenFromString(id); if (c == null) return false; startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); return true; } catch (RuntimeException e) { return false; } }
+        /** Finds the app that fits a button, by name. An empty answer opens the list to choose from. */
+        @JavascriptInterface public String guess(String k) {
+            String[] w = k.equals("map") ? new String[]{"^maps$", "waze", "navigation", "map"} : k.equals("music") ? new String[]{"bt music", "bluetooth music", "spotify", "yt music|youtube music", "music"} : k.equals("phone") ? new String[]{"^phone$", "bt phone|bluetooth phone", "^bluetooth$", "dial"} : new String[]{"^radio$", "radio", "^fm"};
+            List<ResolveInfo> l = launchers(); PackageManager p = getPackageManager(); for (String x : w) for (ResolveInfo r : l) if (java.util.regex.Pattern.compile(x, java.util.regex.Pattern.CASE_INSENSITIVE).matcher(String.valueOf(r.loadLabel(p))).find()) return id(r); return "";
+        }
+        @JavascriptInterface public String songs() { return Player.get(MainActivity.this).list(); }
+        @JavascriptInterface public void playSong(String p, String from) { Player.get(MainActivity.this).play(p, from); soon(); }
+        @JavascriptInterface public void shuffle(boolean on) { Player.get(MainActivity.this).shuffle(on); }
+        @JavascriptInterface public void seek(int ms) { Player.get(MainActivity.this).seek(ms); songTime = 0; soon(); }
+        @JavascriptInterface public void findSongs() { Player.get(MainActivity.this).search(); }
+        @JavascriptInterface public void media(String k) {
+            soon(); if (Player.get(MainActivity.this).own || player == null && !Player.get(MainActivity.this).list().startsWith("{\"songs\":[]")) { Player.get(MainActivity.this).key(k); return; }
+            MediaController c = player; if (c != null) { MediaController.TransportControls t = c.getTransportControls(); PlaybackState p = c.getPlaybackState(); if (k.equals("next")) t.skipToNext(); else if (k.equals("prev")) t.skipToPrevious(); else if (p != null && p.getState() == PlaybackState.STATE_PLAYING) t.pause(); else t.play(); return; }
+            int code = k.equals("next") ? KeyEvent.KEYCODE_MEDIA_NEXT : k.equals("prev") ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE; AudioManager a = (AudioManager) getSystemService(AUDIO_SERVICE); a.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code)); a.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+        }
+        @JavascriptInterface public void home() { settings(Settings.ACTION_HOME_SETTINGS, "Press the Home button and choose HamRaah, then Always."); }
+        @JavascriptInterface public void access() { settings("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", "This panel has no page for it. The music buttons still work."); }
+        @JavascriptInterface public void pickPhoto() {
+            File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "my-car.png"); if (f.canRead()) try { usePhoto(new FileInputStream(f)); return; } catch (IOException e) { /* choose one instead */ }
+            try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/png").addCategory(Intent.CATEGORY_OPENABLE), 7); } catch (ActivityNotFoundException e) { toast("Put the picture in the Download folder as my-car.png, then press Choose again."); }
+        }
+        @JavascriptInterface public void clearPhoto() { photo().delete(); }
+        @JavascriptInterface public void share(boolean places) { Logs.zip(MainActivity.this, places, new Runnable() { public void run() {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, LogProvider.ZIP).putExtra(Intent.EXTRA_SUBJECT, "HamRaah logs").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("HamRaah logs", LogProvider.ZIP));
+            try { startActivity(Intent.createChooser(i, "Share the HamRaah logs").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); } catch (RuntimeException e) { toast("Saved in Download/HamRaah as " + Logs.ZIP); }
+        } }, new Runnable() { public void run() { toast("The file could not be made. Is the storage full?"); } }); }
+    }
+}

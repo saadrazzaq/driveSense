@@ -1,0 +1,1 @@
+(async()=>{for(const a of process.argv.slice(2)){const[b,p]=await require('./shot.cjs').open({v:{width:1280,height:720}});await p.goto('file://'+__dirname+'/t.html#'+a);await p.waitForFunction('window.ok',null,{timeout:60000}).catch(e=>console.log('timeout'));await p.screenshot({path:'shots/'+a.split(',')[0]+'.png'});await b.close()}})()

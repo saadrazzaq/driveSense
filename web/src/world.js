@@ -1,0 +1,175 @@
+// The scenes: night city, dusk road, clear road and studio. Everything is drawn from code.
+import * as T from 'three';
+import { makeCar } from './car.js';
+import CAMS from './car/cams.json';
+import frontC from './car/front34-col.jpg';
+import frontM from './car/front34-mask.png';
+import rearC from './car/rear34-col.jpg';
+import rearM from './car/rear34-mask.png';
+// colours of the photo in each scene: tint, lamps, street light
+const GRADE = { city: [.86, .80, .96, .9, 1], dusk: [.98, .80, .84, .55, 0], clear: [1.12, 1.12, 1.12, .1, 0], studio: [1.04, 1.0, 1.10, .5, 0] };
+T.ColorManagement.enabled = false;
+const C = h => new T.Color(h), P = 168;
+export const LOOK = {
+  city: { eTop: 0x39406a, eMid: 0x3d446c, eHor: 0x6b5262, eGnd: 0x0b0b12, eGlow: 0xffffff, box: 0, city: 1, fog: 0x141226, far: 150, sky0: 0x070918, sky1: 0x2a1f3a, road: 0x1b1c24, walk: 0x24242e, line: 0xcfd2dc, night: 1, cam: [-7.9, 4.1, .35], look: [7.5, .75, .35], fov: 47, key: [-.2, .9, .3] },
+  dusk: { eTop: 0x2f3068, eMid: 0x8a5a88, eHor: 0xf2a07c, eGnd: 0x1c1830, eGlow: 0xffffff, box: 0, city: 0, fog: 0x8a5878, far: 230, sky0: 0x262659, sky1: 0xf0936c, road: 0x342c42, walk: 0x2e2744, line: 0xffe2cf, night: .55, cam: [-7.4, 2.7, .25], look: [8, 1.15, .25], fov: 44, key: [.75, .5, .35] },
+  clear: { eTop: 0xffffff, eMid: 0xdfe4ea, eHor: 0xf4f6f8, eGnd: 0x7d848d, eGlow: 0xffffff, box: .5, city: 0, fog: 0xe9ecf0, far: 125, sky0: 0xdfe5ec, sky1: 0xeef0f3, road: 0xb4bcc5, walk: 0xdadee3, line: 0xffffff, night: 0, cam: [-8.2, 4.0, .3], look: [7.5, .7, .3], fov: 42, key: [.2, .9, .4] },
+  studio: { eTop: 0xe4def6, eMid: 0x7a72a6, eHor: 0xb9aede, eGnd: 0x1d1932, eGlow: 0xffffff, box: .95, city: 0, fog: 0x4b4478, far: 60, sky0: 0x15132b, sky1: 0x8d82bd, road: 0x3b3562, walk: 0x3b3562, line: 0xffffff, night: .25, cam: [6.1, 1.85, 4.9], look: [0, .62, 0], fov: 27, key: [.4, .8, .45] }
+};
+const bend = `uniform float uBend,uScroll,uOff; vec3 bendP(vec3 p){float x=max(p.x,0.);p.z+=uBend*x*x;return p;}`;
+const fogG = `uniform vec3 fogC;uniform float fogF;float fogA(float d){return 1.-exp(-d*d/(fogF*fogF)*2.2);}`;
+export class World {
+  constructor(canvas, texSize) {
+    const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+    r.outputColorSpace = T.LinearSRGBColorSpace; r.autoClear = false;
+    const u = this.u = { eTop: { value: C(0) }, eMid: { value: C(0) }, eHor: { value: C(0) }, eGnd: { value: C(0) }, eGlow: { value: C(0) }, eBox: { value: 0 }, eCity: { value: 0 }, eScroll: { value: 0 }, key: { value: new T.Vector3(0, 1, 0) }, uBend: { value: 0 }, uScroll: { value: 0 }, uOff: { value: 0 }, fogC: { value: C(0) }, fogF: { value: 100 }, sky0: { value: C(0) }, sky1: { value: C(0) }, roadC: { value: C(0) }, walkC: { value: C(0) }, lineC: { value: C(0) }, night: { value: 0 }, brake: { value: 0 }, mode: { value: 0 }, aspect: { value: 1.7 }, uYaw: { value: 0 }, limitHot: { value: 0 }, uHz: { value: .548 } };
+    this.cam = new T.PerspectiveCamera(45, 1.7, .2, 600); this.scene = new T.Scene(); this.back = new T.Scene(); this.o = new T.Camera();
+    this.car = makeCar(texSize, u); this.scene.add(this.car);
+    this.photo = null; this.dist = 0; this.yaw = 0; this.bendT = 0; this.mode = '';
+    this.sky(); this.ground(); this.city(); this.trees(); this.studio(); this.shadow(); this.real = false; this.shot = 'rear34'; this.shots = {}; this.photos();
+  }
+  mat(v, f, o = {}) { return new T.ShaderMaterial({ uniforms: o.own ? { ...this.u, ...o.own } : this.u, vertexShader: v, fragmentShader: 'precision highp float;' + f, transparent: !!o.t, depthWrite: !o.t, depthTest: !o.nd, blending: o.add ? T.AdditiveBlending : T.NormalBlending, side: o.side || T.FrontSide }); }
+  sky() {
+    const m = this.mat(`varying vec2 v;void main(){v=position.xy;gl_Position=vec4(position.xy,1.,1.);}`, `varying vec2 v;uniform vec3 sky0,sky1;uniform float mode,aspect,uYaw,uBend,uHz;
+float h(float n){return fract(sin(n*127.1)*43758.5);}float ns(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h(i),h(i+1.),f);}
+void main(){float y=v.y*.5+.5;vec2 p=vec2(v.x*aspect,v.y);vec3 c;
+ if(mode<.5){c=mix(sky1,sky0,smoothstep(.5,.95,y));vec2 g=p*46.;vec2 i=floor(g);float s=h(i.x+i.y*57.);c+=step(.975,s)*smoothstep(.10,.0,length(fract(g)-.5))*.55*smoothstep(.6,1.,y);}
+ else if(mode<1.5){float hz=uHz;c=mix(sky1,mix(vec3(.55,.30,.50),sky0,smoothstep(hz+.112,hz+.452,y)),smoothstep(hz,hz+.232,y));
+  float sun=length(p-vec2(.50,hz*2.-1.+.264));c+=vec3(1.,.72,.42)*exp(-sun*3.4)*.55;c=mix(vec3(1.,.90,.70),c,smoothstep(.085,.09,sun));
+  float x=p.x+uBend*60.;float r1=hz+.075+.15*ns(x*1.5+3.)+.05*ns(x*4.3)+.012*ns(x*17.),r2=hz+.02+.075*ns(x*2.3+9.)+.02*ns(x*9.);
+  c=mix(mix(vec3(.60,.36,.52),vec3(.42,.27,.47),smoothstep(r1-.14,r1,y)),c,smoothstep(r1-.0015,r1+.0015,y));
+  c=mix(vec3(.30,.20,.38),c,smoothstep(r2-.0015,r2+.0015,y));}
+ else if(mode<2.5){c=mix(sky1,sky0,smoothstep(.55,1.,y));}
+ else {float d=length((v-vec2(.05,-.02))*vec2(1.,1.5));c=mix(sky1,sky0,smoothstep(.0,1.25,d));c+=vec3(.55,.5,.75)*.22*smoothstep(.012,.0,abs(length((v-vec2(.05,-1.25))*vec2(aspect*.62,1.))-1.62));
+  vec2 g=p*30.;vec2 i=floor(g);float s=h(i.x*1.3+i.y*91.);c+=step(.985,s)*smoothstep(.08,.0,length(fract(g)-.5))*.35*smoothstep(.62,1.,y);}
+ gl_FragColor=vec4(c,1.);}`, { nd: 1 });
+    const q = new T.Mesh(new T.PlaneGeometry(2, 2), m); q.frustumCulled = false; this.back.add(q);
+  }
+  ground() {
+    const g = new T.PlaneGeometry(330, 120, 90, 1); g.rotateX(-Math.PI / 2); g.translate(135, 0, 0);
+    this.road = new T.Mesh(g, this.mat(bend + `varying vec3 p,wp;void main(){p=position;vec4 w=vec4(bendP(position),1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+      `varying vec3 p,wp;uniform float uScroll,night,brake,mode,limitHot;uniform vec3 roadC,walkC,lineC;` + fogG + `
+float h(vec2 n){return fract(sin(dot(n,vec2(127.1,311.7)))*43758.5);}float n2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float bar(float x,float c,float w,float a){return smoothstep(w+a,w,abs(x-c));}
+void main(){float d=distance(wp,cameraPosition);float x=p.x+uScroll,z=p.z,a=.0022*d+.0025*d*step(0.,p.x)*min(1.,d*.02);float on=smoothstep(-2.25-a,-2.25,z)*smoothstep(5.6+a,5.6,z);
+ vec3 c=mix(walkC,roadC,on);float city=mode<.5?1.:0.,dusk=(mode>.5&&mode<1.5)?1.:0.;
+ float g=n2(vec2(x*3.,z*3.))*.5+n2(vec2(x*.35,z*1.1))*.5;c*=mix(1.,.86+.28*g,mode>1.5?.25:1.);
+ float near=smoothstep(110.,30.,d);
+ float dash=step(.42,fract(x/8.4))*bar(z,1.72,.065,a);c=mix(c,lineC,dash*near*.9);
+ c=mix(c,mix(lineC,vec3(1.,.74,.25),city*.8),(bar(z,-2.02,.055,a)+bar(z,5.38,.055,a))*near*.8);
+ // kerb and paving
+ float k=bar(z,-2.35,.09,a)+bar(z,5.7,.09,a);c=mix(c,walkC*1.55+.03,k*(1.-dusk)*near);
+ if(on<.5&&dusk<.5){vec2 t=abs(fract(vec2(x,z)*.8)-.5);c*=1.-.16*smoothstep(.46,.5,max(t.x,t.y))*smoothstep(45.,12.,d);}
+ // zebra crossing once per block
+ float zx=mod(x,${P}.)-96.;float zb=step(0.,zx)*step(zx,3.6)*on*smoothstep(.28,.32,abs(fract(z*.95)-.5));c=mix(c,lineC*.92,zb*city*near);
+ // lamp pools, shop light and wet shine
+ float lx=(fract(x/28.)-.5)*28.;float pl=exp(-(lx*lx*.028+(z+2.8)*(z+2.8)*.055))+exp(-(lx*lx*.028+(z-6.2)*(z-6.2)*.055));
+ c+=vec3(1.,.70,.42)*pl*.26*night*city;
+ float wet=n2(vec2(x*.5,z*.9));c+=vec3(.95,.45,.30)*city*on*smoothstep(.45,.9,wet)*.12*smoothstep(8.,60.,d);
+ c+=vec3(1.,.55,.35)*dusk*on*pow(clamp(p.x/120.,0.,1.),.7)*.38;
+ // head lamps and tail lamps of your car
+ float f=p.x-1.6;float cone=smoothstep(.2,5.,f)*exp(-f*.075)*smoothstep(1.35+f*.17,.2+f*.05,abs(z));c+=vec3(.82,.90,1.)*cone*.46*night;
+ float t=length(vec2((p.x+3.)*.75,z*.8));c+=vec3(1.,.06,.05)*exp(-t*t*.62)*(.22+.55*brake)*night;
+ c+=vec3(1.,.12,.08)*limitHot*bar(abs(z),1.62,.03,.16)*smoothstep(40.,2.,p.x)*.6;
+ gl_FragColor=vec4(mix(c,fogC,fogA(d)),1.);}`));
+    this.road.frustumCulled = false; this.scene.add(this.road);
+  }
+  merged(boxes, extra) { // boxes: x0,x1,y0,y1,z0,z1,seed,kind
+    const v = [], n = [], q = [], s = [], ix = [];
+    const face = (a, b, c, d, nn, w, h, sd, k) => { const i = v.length / 3; v.push(...a, ...b, ...c, ...d); for (let j = 0; j < 4; j++) { n.push(...nn); s.push(sd, k); } q.push(0, 0, w, 0, w, h, 0, h); ix.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+    for (const [x0, x1, y0, y1, z0, z1, sd, k] of boxes) {
+      const W = x1 - x0, H = y1 - y0, D = z1 - z0;
+      face([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], W, H, sd, k); face([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], W, H, sd, k);
+      face([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], D, H, sd + 60, k); face([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], 0, 0, sd, k);
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q, 2)); g.setAttribute('sd', new T.Float32BufferAttribute(s, 2)); g.setIndex(ix); return g;
+  }
+  city() {
+    let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, b = [];
+    for (const side of [-1, 1]) { let x = 0; while (x < P - 6) { const w = Math.min(9 + rnd() * 11, P - x), h = 9 + rnd() * rnd() * 34, dp = 14, z = side < 0 ? -6.4 - rnd() * 1.2 : 9.8 + rnd() * 1.2; b.push(side < 0 ? [x + .15, x + w - .15, 0, h, z - dp, z, Math.floor(rnd() * 50) + 1, 1] : [x + .15, x + w - .15, 0, h, z, z + dp, Math.floor(rnd() * 50) + 1, 1]); const st = 4.1; b.push(side < 0 ? [x + .15, x + w - .15, st, st + .28, z, z + .5, 0, 0] : [x + .15, x + w - .15, st, st + .28, z - .5, z, 0, 0]); if (rnd() > .5) b.push(side < 0 ? [x + 2, x + 2.25, 4.8, 9, z, z + 1.1, Math.floor(rnd() * 9) + 1, 3] : [x + 2, x + 2.25, 4.8, 9, z - 1.1, z, Math.floor(rnd() * 9) + 1, 3]); x += w + (rnd() > .8 ? 5 : .4); } }
+    for (let i = 0; i < P / 28; i++) for (const [z, s] of [[-2.9, 1], [6.3, -1]]) { const x = i * 28 + 14; b.push([x - .07, x + .07, 0, 7, z - .07, z + .07, 0, 0], [x - .05, x + .05, 6.9, 7, Math.min(z, z + s * 1.7), Math.max(z, z + s * 1.7), 0, 0], [x - .32, x + .32, 6.80, 6.9, Math.min(z + s * 1.2, z + s * 1.9), Math.max(z + s * 1.2, z + s * 1.9), 0, 2]); }
+    const g = this.merged(b), v = bend + `attribute vec2 sd;varying vec2 q,s;varying vec3 n;varying float d,wy;void main(){q=uv;s=sd;n=normal;vec3 w=position;w.x+=uOff-uScroll;wy=w.y;w=bendP(w);d=distance(w,cameraPosition);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
+    const f = `varying vec2 q,s;varying vec3 n;varying float d,wy;uniform float night,mode;` + fogG + `
+float h(vec2 a){return fract(sin(dot(a,vec2(12.9898,78.233)))*43758.5);}
+void main(){float S=floor(s.x+.5);float r=h(vec2(S,3.));float N=night;vec3 wall=N>.5?mix(vec3(.085,.075,.11),vec3(.20,.12,.12),r)*(1.+.7*exp(-wy*.22)):mix(vec3(.86,.88,.91),vec3(.76,.79,.83),r);
+ wall*=n.y>.5?.75:(abs(n.x)>.5?.80:1.);vec3 c=wall;
+ if(s.y>.5&&s.y<1.5&&n.y<.5){vec2 cs=vec2(1.7+r*.9,3.1);vec2 g=vec2(q.x/cs.x,(q.y-4.6)/cs.y);vec2 i=floor(g),l=fract(g);float fade=smoothstep(130.,40.,d);
+  if(q.y>4.8){float w=step(.24,l.x)*step(l.x,.76)*step(.22,l.y)*step(l.y,.78);float o=h(i+S);vec3 lit=mix(vec3(1.,.74,.42),vec3(.62,.78,1.),step(.86,h(i.yx+S)));
+   vec3 win=N>.5?mix(vec3(.045,.055,.09),lit*(.45+.6*h(i*1.7)),step(.70,o)):vec3(.70,.75,.81);c=mix(c,win,w*mix(.35,1.,fade));}
+  else if(q.y<3.9){float sw=5.2;float id=floor(q.x/sw);float x=fract(q.x/sw);float o=h(vec2(id,S));float w=step(.06,x)*step(x,.94)*step(.35,q.y)*step(q.y,2.9);
+   vec3 sc=o<.35?vec3(1.,.70,.38):o<.55?vec3(.55,.80,1.):o<.72?vec3(1.,.42,.36):vec3(.10,.10,.14);
+   if(N>.5){c=mix(c,sc*(.55+.35*sin(q.y*2.+o*9.))*(.75+.25*step(.02,abs(fract(x*3.)-.5)-.0)),w);float sg=step(.12,x)*step(x,.88)*step(3.12,q.y)*step(q.y,3.68);c=mix(c,sc*1.15*(.5+.5*step(.35,h(vec2(floor(q.x*3.2),floor(q.y*3.6)+S)))),sg*step(o,.72));}
+   else c=mix(c,vec3(.66,.71,.77),w);}}
+ if(s.y>1.5&&s.y<2.5)c=N>.5?vec3(1.,.86,.64)*1.25:vec3(.8);
+ if(s.y>2.5){vec3 k=h(vec2(S,1.))>.5?vec3(.25,.85,1.):vec3(1.,.28,.35);c=N>.5?k*(.45+.75*step(.3,h(vec2(floor(q.y*1.7),floor(q.x*2.)+S)))):vec3(.8,.83,.87);}
+ gl_FragColor=vec4(mix(c,fogC,fogA(d)*(N>.5?.92:1.)),1.);}`;
+    this.blocks = [-1, 0, 1].map(i => { const m = new T.Mesh(g, this.mat(v, f, { own: { uOff: { value: i * P } } })); m.frustumCulled = false; this.scene.add(m); return m; });
+    // glow around the lamps
+    const lp = []; for (let i = 0; i < 9; i++) lp.push((i - 1) * 28 + 14, 6.8, -1.35, (i - 1) * 28 + 14, 6.8, 4.75); const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(lp, 3));
+    this.glow = new T.Points(lg, this.mat(bend + `uniform float aspect;varying float k;void main(){vec3 w=position;w.x=w.x-mod(uScroll,28.);w=bendP(w);vec4 q=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*q;k=smoothstep(170.,40.,-q.z);gl_PointSize=clamp(1500./max(-q.z,4.),4.,170.);}`, `varying float k;void main(){float d=length(gl_PointCoord-.5)*2.;float a=pow(max(0.,1.-d),2.6);gl_FragColor=vec4(vec3(1.,.72,.42)*a*k*.75,1.);}`, { t: 1, add: 1 })); this.glow.frustumCulled = false; this.scene.add(this.glow);
+  }
+  trees() {
+    let sd = 77; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, v = [], ix = [];
+    for (let i = 0; i < 90; i++) { const s = rnd() > .5 ? 1 : -1, x = rnd() * P, z = s > 0 ? 17 + rnd() * rnd() * 40 : -13 - rnd() * rnd() * 40, h = 3.5 + rnd() * 4.5, w = h * .22; for (let k = 0; k < 3; k++) { const y = h * (.10 + k * .27), t = h * (.55 + k * .225), a = w * (1 - k * .26), j = v.length / 3; v.push(x, y, z - a, x, y, z + a, x, t, z); ix.push(j, j + 1, j + 2); } }
+    for (let i = 0; i < 6; i++) for (const z of [-2.75, 6.1]) { const x = i * 28 + 5, j = v.length / 3; v.push(x, 0, z - .07, x, 0, z + .07, x, .95, z + .07, x, .95, z - .07); ix.push(j, j + 1, j + 2, j, j + 2, j + 3); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ix);
+    this.wood = [-1, 0, 1].map(i => { const m = new T.Mesh(g, this.mat(bend + `varying float d,y;void main(){vec3 w=position;y=w.y;w.x+=uOff-uScroll;w=bendP(w);d=distance(w,cameraPosition);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`, `varying float d,y;` + fogG + `void main(){gl_FragColor=vec4(mix(mix(vec3(.10,.08,.17),vec3(.22,.14,.27),clamp(y/8.,0.,1.)),fogC,fogA(d)),1.);}`, { own: { uOff: { value: i * P } }, side: T.DoubleSide })); m.frustumCulled = false; this.scene.add(m); return m; });
+  }
+  studio() {
+    // mirror image under a glossy floor
+    this.mirror = this.car.clone(true); this.mirror.scale.y = -1; this.scene.add(this.mirror); this.mirror.wheels = []; 
+    const g = new T.CircleGeometry(30, 48); g.rotateX(-Math.PI / 2);
+    this.floor = new T.Mesh(g, this.mat(`varying vec3 p;varying vec4 s;void main(){p=(modelMatrix*vec4(position,1.)).xyz;s=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position=s;}`, `varying vec3 p;varying vec4 s;uniform vec3 roadC,sky0,sky1;void main(){float r=length(p.xz);vec3 c=mix(roadC*1.35,sky0*1.1,smoothstep(1.5,9.,r));c+=vec3(.75,.7,1.)*.16*smoothstep(.05,.0,abs(r-2.95));c+=vec3(.6,.55,.9)*.07*smoothstep(3.,2.8,r);gl_FragColor=vec4(c,mix(.80,1.,smoothstep(2.6,4.6,r))*smoothstep(16.,7.,r));}`, { t: 1 }));
+    this.floor.position.y = 0; this.floor.renderOrder = 1; this.scene.add(this.floor);
+  }
+  shadow() {
+    const g = new T.PlaneGeometry(5.6, 3.4); g.rotateX(-Math.PI / 2);
+    this.sh = new T.Mesh(g, this.mat(`varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position.x,.012,position.z,1.);}`, `varying vec2 q;void main(){vec2 d=max(abs(q)-vec2(.52,.38),0.)/vec2(.48,.62);float a=1.-smoothstep(0.,1.,length(d));gl_FragColor=vec4(0.,0.,.01,a*a*.80);}`, { t: 1 })); this.sh.renderOrder = 2; this.scene.add(this.sh);
+  }
+  // the real car: a cut-out photo, drawn over a scene that is seen from the same place as the photo was
+  photos() {
+    const g = new T.PlaneGeometry(1, 1); this.top = new T.Scene(); this.flat = new T.OrthographicCamera(0, 1, 1, 0, -1, 1);
+    for (const [n, c, m] of [['front34', frontC, frontM], ['rear34', rearC, rearM]]) {
+      const tex = src => { const t = new T.Texture(); t.generateMipmaps = false; t.minFilter = T.LinearFilter; const i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; t.ok = 1; if (this.onphoto) this.onphoto(); }; i.src = src; return t; };
+      const u = { col: { value: tex(c) }, msk: { value: tex(m) }, tint: { value: new T.Vector3(1, 1, 1) }, lampK: { value: 0 }, brake: this.u.brake, spin: { value: 0 }, sweep: { value: 0 }, uScroll: this.u.uScroll };
+      const q = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, transparent: true, depthTest: false, depthWrite: false, vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `precision highp float;varying vec2 v;uniform sampler2D col,msk;uniform vec3 tint;uniform float lampK,brake,spin,sweep,uScroll;
+void main(){vec4 m=texture2D(msk,v);if(m.r<.01)discard;vec3 a=texture2D(col,vec2(v.x,.5+v.y*.5)).rgb,b=texture2D(col,vec2(v.x,v.y*.5)).rgb,c=mix(a,b,spin);
+ float l=dot(c,vec3(.3,.59,.11));vec3 o=c*tint;o=mix(o,o*o*1.55,${n === 'rear34' ? '.45' : '.30'}*step(.5,sweep));
+ float s=fract(uScroll/28.)*1.9-.45;float w=exp(-pow((1.-v.x-s+v.y*.25)*4.2,2.));o+=sweep*w*(c*vec3(1.,.72,.45)*.42+vec3(1.,.75,.5)*smoothstep(.35,.9,l)*.16);
+ o+=c*m.g*(${n === 'rear34' ? 'lampK*.55+brake*1.15' : 'lampK*.75'});gl_FragColor=vec4(o,m.r);}` })); q.frustumCulled = false; q.visible = false; this.top.add(q); this.shots[n] = { q, u, c: CAMS[n] };
+    }
+  }
+  setReal(on) { this.real = on; if (this.mode) this.look(this.mode); }
+  place(dt, s) { // puts the photo on the screen and the camera where the photographer stood
+    const st = this.mode === 'studio', o = this.shots[this.shot], c = o.c, H = this.h, W = this.w, k = st ? Math.min(W * .56 / c.sw, H * .62 / c.sh) : Math.min(H * .74 / c.sh, W * .42 / c.sw);
+    const x = W * (st ? .5 : .478) - c.sw * k / 2, y = st ? H * .725 - c.sh * k : H * .965 - c.sh * k, bob = st ? 0 : Math.sin(this.dist * .9) * Math.min(1, s / 8) * .8, ox = x - c.sx * k, oy = y - c.sy * k, F = c.f * k, px = ox + c.cx * k, py = oy + c.cy * k, n = .2, cam = this.cam;
+    cam.matrixAutoUpdate = false; cam.matrixWorld.set(c.R[0], c.U[0], -c.F[0], c.e[0], c.R[1], c.U[1], -c.F[1], c.e[1], c.R[2], c.U[2], -c.F[2], c.e[2], 0, 0, 0, 1); cam.matrixWorldAutoUpdate = false; cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    cam.projectionMatrix.makePerspective(-n * px / F, n * (W - px) / F, n * py / F, -n * (H - py) / F, n, 600); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    this.u.uHz.value = 1 - py / H; const g = GRADE[this.mode], a = o.u; a.tint.value.set(g[0], g[1], g[2]); a.lampK.value = g[3]; a.sweep.value = g[4]; a.spin.value += ((s > 2.2 ? 1 : 0) - a.spin.value) * Math.min(1, dt * 3);
+    o.q.scale.set(c.sw * k / W, c.sh * k / H, 1); o.q.position.set((x + c.sw * k / 2) / W, 1 - (y + bob + c.sh * k / 2) / H, 0); for (const i in this.shots) this.shots[i].q.visible = i === this.shot; }
+  setPhoto(img) {
+    if (this.photo) { this.scene.remove(this.photo); this.photo = null; }
+    if (img) { const t = new T.Texture(img); t.needsUpdate = true; t.generateMipmaps = false; t.minFilter = T.LinearFilter; const w = 2.05, h = w * img.height / img.width; this.photo = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, transparent: true })); this.photo.rotation.y = -Math.PI / 2; this.photo.position.set(-1.9, h / 2, 0); this.photo.renderOrder = 3; this.scene.add(this.photo); }
+    if (this.mode) this.look(this.mode);
+  }
+  look(m) {
+    this.mode = m; const l = this.L = LOOK[m], u = this.u; for (const k of ['eTop', 'eMid', 'eHor', 'eGnd', 'eGlow', 'sky0', 'sky1']) u[k].value.set(l[k]);
+    u.fogC.value.set(l.fog); u.fogF.value = l.far; u.roadC.value.set(l.road); u.walkC.value.set(l.walk); u.lineC.value.set(l.line); u.eBox.value = l.box; u.eCity.value = l.city; u.night.value = l.night; u.key.value.set(...l.key).normalize(); u.mode.value = { city: 0, dusk: 1, clear: 2, studio: 3 }[m];
+    const st = m === 'studio', real = this.real, own = this.photo && !st && !real; this.blocks.forEach(b => b.visible = m === 'city'); this.glow.visible = m === 'city'; this.wood.forEach(b => b.visible = m === 'dusk'); this.road.visible = !st; this.floor.visible = st; this.mirror.visible = st && !real; this.car.visible = !own && !real; this.shot = st ? 'front34' : 'rear34'; if (this.photo) this.photo.visible = !!own;
+    this.car.u.lamps.value = m === 'clear' ? .25 : 1;
+  }
+  size(w, h, q) { this.r.setPixelRatio(1); this.r.setSize(Math.round(w * q), Math.round(h * q), false); this.cam.aspect = w / h; this.u.aspect.value = w / h; this.w = w; this.h = h; }
+  // s: speed m/s, turn: -1..1 bend, brake: 0..1, dt seconds, spin: studio angle
+  draw(s, turn, brake, dt, spin, shift) {
+    const u = this.u, l = this.L, c = this.cam, st = this.mode === 'studio'; this.dist = (this.dist + s * dt) % (P * 840);
+    u.uScroll.value = this.dist % (P * 1); u.eScroll.value = (this.dist * .16) % 1000; this.bendT += (turn - this.bendT) * Math.min(1, dt * 1.6); u.uBend.value = this.bendT * .0032; u.brake.value = brake; this.car.u.brake.value = brake;
+    if (!this.real) for (const w of this.car.wheels) w.rotation.z -= w.dir * s * dt / .335;
+    if (st) { this.car.rotation.y = this.mirror.rotation.y = this.sh.rotation.y = spin; } else { this.car.rotation.y = this.sh.rotation.y = -this.bendT * .10; if (this.photo) this.photo.rotation.y = -Math.PI / 2; }
+    this.car.position.y = st ? 0 : Math.sin(this.dist * .9) * .004 * Math.min(1, s / 8);
+    if (this.real) { this.car.rotation.y = this.sh.rotation.y = 0; this.place(dt, s); this.r.clear(); this.r.render(this.back, this.o); this.r.render(this.scene, c); this.r.render(this.top, this.flat); return; }
+    u.uHz.value = .548; c.matrixAutoUpdate = c.matrixWorldAutoUpdate = true;
+    c.fov = l.fov + (st ? 0 : Math.min(5, s * .16)); c.position.set(...l.cam); if (!st) c.position.z += this.bendT * .5; else if (c.aspect < 1.6) c.position.multiplyScalar(1.6 / c.aspect); c.lookAt(l.look[0], l.look[1], l.look[2] + (st ? 0 : this.bendT * 1.4));
+    c.setViewOffset(this.w, this.h, (shift && shift[0] || 0) * this.w, (shift && shift[1] || 0) * this.h, this.w, this.h); c.updateProjectionMatrix();
+    this.r.clear(); this.r.render(this.back, this.o); this.r.render(this.scene, c);
+  }
+}

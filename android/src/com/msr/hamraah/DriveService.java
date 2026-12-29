@@ -1,0 +1,80 @@
+package com.msr.hamraah;
+import android.app.*; import android.content.*; import android.location.*; import android.media.*; import android.os.*; import java.io.*; import java.util.*; import org.json.*;
+/** Listens to GPS, writes the trip log and plays the speed tones, also while another app is open. It never talks to the car. */
+public class DriveService extends Service implements LocationListener {
+    interface Watcher { void gps(String json); }
+    static volatile Watcher watcher; static volatile boolean settingsChanged = true;
+    private final Trip trip = new Trip(); private final Alarm alarm = new Alarm(); private final Handler main = new Handler(Looper.getMainLooper());
+    private LocationManager gps; private Location before; private long lastFix, saved, asked; private double accel; private int limit = 60, margin; private boolean sound = true, listening; private String file = ""; private AudioTrack tone; private long hardAt;
+    static void start(Context c) { Intent i = new Intent(c, DriveService.class); try { if (Build.VERSION.SDK_INT >= 26) Context.class.getMethod("startForegroundService", Intent.class).invoke(c, i); else c.startService(i); } catch (Exception e) { Logs.event(c, "service", "not started: " + (e.getCause() != null ? e.getCause() : e)); } }
+    @Override public IBinder onBind(Intent i) { return null; }
+    @Override public void onCreate() {
+        super.onCreate(); startForeground(1, note()); gps = (LocationManager) getSystemService(LOCATION_SERVICE);
+        final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler(); if (!(old instanceof Catcher)) Thread.setDefaultUncaughtExceptionHandler(new Catcher(getApplicationContext(), old));
+        Logs.event(this, "service", "started, HamRaah " + Logs.version(this) + ", panel up " + SystemClock.elapsedRealtime() / 1000 + " s"); Logs.panel(this); Logs.prune(this); recover();
+        IntentFilter f = new IntentFilter(); for (String a : new String[]{Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED, Intent.ACTION_SHUTDOWN, Intent.ACTION_TIME_CHANGED, Intent.ACTION_DEVICE_STORAGE_LOW, "com.fyt.boot.ACCON", "com.fyt.boot.ACCOFF", "com.microntek.bootcheck", "android.intent.action.ACTION_REQUEST_SHUTDOWN"}) f.addAction(a); registerReceiver(car, f);
+        IntentFilter u = new IntentFilter(Intent.ACTION_MEDIA_MOUNTED); u.addAction(Intent.ACTION_MEDIA_EJECT); u.addAction(Intent.ACTION_MEDIA_UNMOUNTED); u.addAction(Intent.ACTION_MEDIA_REMOVED); u.addAction(Intent.ACTION_MEDIA_BAD_REMOVAL); u.addDataScheme("file"); registerReceiver(usb, u); registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); Player.get(this);
+        main.post(health);
+    }
+    @Override public int onStartCommand(Intent i, int f, int id) { listen(); return START_STICKY; }
+    private void listen() {
+        if (listening) return; if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        try { gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, 200, 0, this); listening = true; asked = SystemClock.elapsedRealtime(); Logs.event(this, "gps", "listening, on: " + gps.isProviderEnabled(LocationManager.GPS_PROVIDER)); } catch (RuntimeException e) { Logs.event(this, "gps", e.toString()); }
+    }
+    private void settings() { settingsChanged = false; limit = Prefs.num(this, "limit", 60); margin = Prefs.num(this, "margin", 0); sound = Prefs.num(this, "sound", 1) != 0; }
+    @Override public void onLocationChanged(Location l) {
+        long now = SystemClock.elapsedRealtime(), at = l.getElapsedRealtimeNanos() / 1000000L; if (at <= 0 || at > now) at = now; if (before != null && at <= lastFix) return;
+        if (settingsChanged) settings();
+        if (l.hasAccuracy() && l.getAccuracy() > 60) return;
+        long gap = lastFix == 0 ? 0 : at - lastFix; double d = before == null ? 0 : before.distanceTo(l), v = l.hasSpeed() ? l.getSpeed() : gap > 0 ? d / (gap / 1000.0) : 0; if (v > 90) return;
+        double was = before == null ? v : before.getSpeed(); if (gap > 100 && gap < 4000) accel += ((v - was) / (gap / 1000.0) - accel) * .6; else accel = 0;
+        int s = trip.fix(v, at, d); if (s == 1) { file = "trip-" + Logs.stamp("yyyyMMdd-HHmmss") + ".csv"; Logs.openTrip(this, file); Logs.event(this, "trip", "start " + file); } else if (s == -1) finish("parked");
+        if (trip.on) {
+            Bundle x = l.getExtras(); int sat = x == null ? -1 : x.getInt("satellites", -1);
+            Logs.row(String.format(Locale.US, "%s,%d,%.1f,%.6f,%.6f,%.0f,%.0f,%.0f,%d,%d,%.2f,%d%n", Logs.stamp("yyyy-MM-dd HH:mm:ss.SSS"), at, v * 3.6, l.getLatitude(), l.getLongitude(), l.getAltitude(), l.getBearing(), l.getAccuracy(), gap, now - at, accel, sat));
+            if ((accel < -3.4 || accel > 3.0) && now - hardAt > 5000) { hardAt = now; Logs.event(this, accel < 0 ? "hard_brake" : "hard_start", String.format(Locale.US, "%.1f m/s2 at %.0f km/h", accel, v * 3.6)); }
+            if (now - saved > 15000) { saved = now; Prefs.of(this).edit().putString("open_trip", summary()).apply(); Player.get(this).remember(); }
+        }
+        double kmh = v * 3.6; if (kmh > 5) kmh += margin; if (alarm.fix(kmh, limit, now)) { Logs.event(this, "over_limit", Math.round(kmh) + " km/h, limit " + limit); if (sound) { Player.get(this).bump(); chime(); } }
+        before = l; lastFix = at; Watcher w = watcher;
+        if (w != null) try { w.gps(new JSONObject().put("v", v).put("b", l.getBearing()).put("lat", l.getLatitude()).put("lon", l.getLongitude()).put("age", now - at).put("rec", trip.on).put("km", trip.km).put("min", trip.on ? Math.round((at - trip.begin) / 60000.0) : trip.minutes()).put("avg", trip.average()).put("top", trip.top * 3.6).toString()); } catch (JSONException e) { /* cannot happen with plain numbers */ }
+    }
+    private String summary() { try { return new JSONObject().put("f", file).put("d", start()).put("km", Math.round(trip.km * 100) / 100.0).put("min", trip.minutes()).put("avg", Math.round(trip.average())).put("top", Math.round(trip.top * 3.6)).toString(); } catch (JSONException e) { return "{}"; } }
+    private String start() { return new java.text.SimpleDateFormat("EEE d MMM, h:mm a", Locale.US).format(new Date(System.currentTimeMillis() - (SystemClock.elapsedRealtime() - trip.begin))); }
+    private void finish(String why) { Logs.closeTrip(); if (trip.km >= .2) Logs.summary(this, summary()); Logs.event(this, "trip", "end, " + why + " " + summary()); Prefs.of(this).edit().remove("open_trip").apply(); }
+    /** The panel often loses power with the key. The last saved numbers of that trip are kept here. */
+    private void recover() { String s = Prefs.of(this).getString("open_trip", null); if (s == null) return; try { if (new JSONObject(s).optDouble("km", 0) >= .2) Logs.summary(this, s); } catch (JSONException e) { /* not usable */ } Logs.event(this, "trip", "end, power went off " + s); Prefs.of(this).edit().remove("open_trip").apply(); }
+    private final BroadcastReceiver car = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
+        StringBuilder b = new StringBuilder(String.valueOf(i.getAction())); Bundle x = i.getExtras(); if (x != null) try { for (String k : x.keySet()) b.append(' ').append(k).append('=').append(x.get(k)); } catch (RuntimeException e) { b.append(" extras not readable"); }
+        Logs.event(c, "panel", b.toString()); String a = String.valueOf(i.getAction()); if (trip.on && (a.endsWith("SHUTDOWN") || a.endsWith("ACCOFF"))) { trip.on = false; finish("car off"); }
+    } };
+    private final BroadcastReceiver usb = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { String p = i.getData() == null ? null : i.getData().getPath(); Logs.event(c, "usb", i.getAction() + " " + p); if (Intent.ACTION_MEDIA_MOUNTED.equals(i.getAction())) Player.get(c).search(); else Player.get(c).gone(p); } };
+    private final BroadcastReceiver noisy = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { if (Player.get(c).playing()) Player.get(c).key("play"); } };
+    private final Runnable health = new Runnable() { @Override public void run() {
+        Logs.ActivityManagerInfo m = new Logs.ActivityManagerInfo(DriveService.this); Runtime r = Runtime.getRuntime(); long now = SystemClock.elapsedRealtime();
+        Logs.event(DriveService.this, "health", "free_ram_mb=" + m.free + " app_mb=" + ((r.totalMemory() - r.freeMemory()) >> 20) + " cpu_c=" + heat() + " last_gps_s=" + (lastFix == 0 ? -1 : (now - lastFix) / 1000));
+        if (trip.on && now - trip.lastMove > Trip.END_MS) { trip.on = false; finish("parked"); }
+        if (listening && now - Math.max(lastFix, asked) > 180000) { try { gps.removeUpdates(DriveService.this); } catch (RuntimeException e) { /* ask again below */ } listening = false; } listen();
+        main.postDelayed(this, 60000);
+    } };
+    private static String heat() { for (int i = 0; i < 3; i++) try { BufferedReader r = new BufferedReader(new FileReader("/sys/class/thermal/thermal_zone" + i + "/temp")); try { double t = Double.parseDouble(r.readLine().trim()); if (t > 1000) t /= 1000; if (t > 5 && t < 130) return String.valueOf(Math.round(t)); } finally { r.close(); } } catch (Exception e) { /* many panels hide it */ } return "?"; }
+    private void chime() {
+        try {
+            if (tone == null) { int n = 22050; short[] s = new short[(int) (n * .75)]; double[] f = {784, 1046.5}; for (int i = 0; i < s.length; i++) { double t = i / (double) n, a = 0; for (int k = 0; k < 2; k++) { double u = t - k * .22; if (u > 0) a += Math.sin(2 * Math.PI * f[k] * u) * Math.exp(-u * 7) * Math.min(1, u * 120); } s[i] = (short) (a * 11000); }
+                tone = new AudioTrack(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(), new AudioFormat.Builder().setSampleRate(n).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(), s.length * 2, AudioTrack.MODE_STATIC, AudioManager.AUDIO_SESSION_ID_GENERATE); tone.write(s, 0, s.length); }
+            else { tone.stop(); tone.reloadStaticData(); }
+            tone.play();
+        } catch (RuntimeException e) { Logs.event(this, "sound", e.toString()); tone = null; }
+    }
+    private Notification note() {
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), 0); Notification.Builder b = null;
+        if (Build.VERSION.SDK_INT >= 26) try { Class<?> ch = Class.forName("android.app.NotificationChannel"); Object o = ch.getConstructor(String.class, CharSequence.class, int.class).newInstance("drive", "Trip recording", 2); NotificationManager.class.getMethod("createNotificationChannel", ch).invoke(getSystemService(NOTIFICATION_SERVICE), o); b = Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(this, "drive"); } catch (Exception e) { b = null; }
+        if (b == null) b = new Notification.Builder(this);
+        return b.setSmallIcon(R.drawable.note).setContentTitle("HamRaah is ready").setContentText("Speed, alerts and trip log").setContentIntent(open).setOngoing(true).build();
+    }
+    @Override public void onProviderEnabled(String p) { Logs.event(this, "gps", "switched on"); }
+    @Override public void onProviderDisabled(String p) { Logs.event(this, "gps", "switched off"); }
+    @Override public void onStatusChanged(String p, int s, Bundle b) { }
+    @Override public void onDestroy() { main.removeCallbacksAndMessages(null); try { gps.removeUpdates(this); } catch (RuntimeException e) { /* never listened */ } unregisterReceiver(car); unregisterReceiver(usb); unregisterReceiver(noisy); if (trip.on) { trip.on = false; finish("service stopped"); } if (tone != null) tone.release(); Logs.event(this, "service", "stopped"); super.onDestroy(); }
+    static final class Catcher implements Thread.UncaughtExceptionHandler { private final Context c; private final Thread.UncaughtExceptionHandler old; Catcher(Context c, Thread.UncaughtExceptionHandler old) { this.c = c; this.old = old; } @Override public void uncaughtException(Thread t, Throwable e) { try { Logs.crash(c, e); } catch (Throwable x) { /* nothing more to do */ } if (old != null) old.uncaughtException(t, e); } }
+}
