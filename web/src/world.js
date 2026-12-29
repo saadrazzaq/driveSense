@@ -173,7 +173,7 @@ void main(){vec2 q=vec2(p.x*a,p.y);float c=lay(q,17.,4.2)*.55+lay(q+3.1,27.,5.4)
   look(m) {
     this.mode = m; const l = this.L = LOOK[m], u = this.u; for (const k of ['eTop', 'eMid', 'eHor', 'eGnd', 'eGlow', 'sky0', 'sky1']) u[k].value.set(l[k]);
     u.fogC.value.set(l.fog); u.fogF.value = l.far; u.roadC.value.set(l.road); u.walkC.value.set(l.walk); u.lineC.value.set(l.line); u.eBox.value = l.box; u.eCity.value = l.city; u.night.value = l.night; u.key.value.set(...l.key).normalize(); u.mode.value = { city: 0, dusk: 1, clear: 2, studio: 3, liquid: 4, carbon: 5, pearl: 6 }[m];
-    const st = l.st, real = this.real, own = this.photo && !st && !real; this.blocks.forEach(b => b.visible = m === 'city'); this.glow.visible = m === 'city'; this.wood.forEach(b => b.visible = m === 'dusk'); this.road.visible = !st; this.floor.visible = st; this.mirror.visible = st && !real; this.car.visible = !own && !real; this.shot = l.shot || (st ? 'front34' : 'rear34'); if (this.photo) this.photo.visible = !!own;
+    const st = !!l.st, real = this.real, own = this.photo && !st && !real; this.blocks.forEach(b => b.visible = m === 'city'); this.glow.visible = m === 'city'; this.wood.forEach(b => b.visible = m === 'dusk'); this.road.visible = !st; this.floor.visible = st; this.mirror.visible = st && !real && m !== 'liquid'; this.car.visible = !own && !real; this.shot = l.shot || (st ? 'front34' : 'rear34'); if (this.photo) this.photo.visible = !!own;
     this.car.u.lamps.value = m === 'clear' || l.light ? .25 : 1;
   }
   size(w, h, q) { this.r.setPixelRatio(1); this.r.setSize(Math.round(w * q), Math.round(h * q), false); this.cam.aspect = w / h; this.u.aspect.value = w / h; this.w = w; this.h = h; }
