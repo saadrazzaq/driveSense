@@ -27,7 +27,7 @@ export class World {
     r.outputColorSpace = T.LinearSRGBColorSpace; r.autoClear = false;
     const u = this.u = { eTop: { value: C(0) }, eMid: { value: C(0) }, eHor: { value: C(0) }, eGnd: { value: C(0) }, eGlow: { value: C(0) }, eBox: { value: 0 }, eCity: { value: 0 }, eScroll: { value: 0 }, key: { value: new T.Vector3(0, 1, 0) }, uBend: { value: 0 }, uScroll: { value: 0 }, uOff: { value: 0 }, fogC: { value: C(0) }, fogF: { value: 100 }, sky0: { value: C(0) }, sky1: { value: C(0) }, roadC: { value: C(0) }, walkC: { value: C(0) }, lineC: { value: C(0) }, night: { value: 0 }, brake: { value: 0 }, mode: { value: 0 }, aspect: { value: 1.7 }, uYaw: { value: 0 }, limitHot: { value: 0 }, uHz: { value: .548 }, haze: { value: 0 }, uT: { value: 0 } };
     this.cam = new T.PerspectiveCamera(45, 1.7, .2, 600); this.scene = new T.Scene(); this.back = new T.Scene(); this.o = new T.Camera();
-    this.car = makeCar(texSize, u); this.scene.add(this.car);
+    this.car = null; this.texSize = texSize;
     this.photo = null; this.dist = 0; this.yaw = 0; this.bendT = 0; this.mode = '';
     this.sky(); this.ground(); this.city(); this.trees(); this.studio(); this.shadow(); this.real = false; this.shot = 'rear34'; this.shots = {}; this.photos(); this.rain = 0; this.fog = 0; this.panel = 0; this.weather();
   }
@@ -126,8 +126,6 @@ void main(){float S=floor(s.x+.5);float r=h(vec2(S,3.));float N=night;vec3 wall=
     this.wood = [-1, 0, 1].map(i => { const m = new T.Mesh(g, this.mat(bend + `varying float d,y;void main(){vec3 w=position;y=w.y;w.x+=uOff-uScroll;w=bendP(w);d=distance(w,cameraPosition);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`, `varying float d,y;` + fogG + `void main(){gl_FragColor=vec4(mix(mix(vec3(.10,.08,.17),vec3(.22,.14,.27),clamp(y/8.,0.,1.)),fogC,fogA(d)),1.);}`, { own: { uOff: { value: i * P } }, side: T.DoubleSide })); m.frustumCulled = false; this.scene.add(m); return m; });
   }
   studio() {
-    // mirror image under a glossy floor
-    this.mirror = this.car.clone(true); this.mirror.scale.y = -1; this.scene.add(this.mirror); this.mirror.wheels = []; 
     const g = new T.CircleGeometry(30, 48); g.rotateX(-Math.PI / 2);
     this.floor = new T.Mesh(g, this.mat(`varying vec3 p;varying vec4 s;void main(){p=(modelMatrix*vec4(position,1.)).xyz;s=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position=s;}`, `varying vec3 p;varying vec4 s;uniform vec3 roadC,sky0,sky1;uniform float mode,uScroll,uT;void main(){float r=length(p.xz);if(mode>3.5&&mode<4.5){float a=0.;for(int i=0;i<3;i++){float f=float(i);a+=smoothstep(.09,.0,abs(r-(2.5+mod(uT*.55+f*1.15,3.45))))*(1.-mod(uT*.55+f*1.15,3.45)/3.45);}gl_FragColor=vec4(mix(roadC*.7,vec3(1.,.82,.86),a*.5),(.34+a*.28)*smoothstep(6.2,2.2,r));return;}
 if(mode>4.5&&mode<5.5){float l=0.;for(int i=0;i<2;i++){float z=i==0?1.55:-1.55;l+=smoothstep(.05,.0,abs(p.z-z))*(.35+.65*step(.45,fract((p.x+uScroll)*.16)));}gl_FragColor=vec4(mix(roadC,sky0,smoothstep(2.,11.,r))+vec3(.85,.08,.16)*l*smoothstep(13.,3.,r),mix(.84,1.,smoothstep(2.6,5.,r))*smoothstep(17.,8.,r));return;}
@@ -157,7 +155,8 @@ void main(){vec4 m=texture2D(msk,v);if(m.r<.01)discard;vec3 a=texture2D(col,vec2
 float lay(vec2 q,float s,float f){q.x+=q.y*(.10+v*.05)*sign(q.x+.001);q*=vec2(s,s*.16);q.y+=t*f;vec2 i=floor(q);float r=h(i);q.y+=r*3.;i=floor(q);vec2 l=fract(q);r=h(i+7.);float x=.15+.7*h(i+3.);return step(1.-k*.55,r)*smoothstep(.045,.0,abs(l.x-x))*smoothstep(.0,.25,l.y)*smoothstep(.95,.4,l.y);}
 void main(){vec2 q=vec2(p.x*a,p.y);float c=lay(q,17.,4.2)*.55+lay(q+3.1,27.,5.4)*.38+lay(q+8.7,42.,6.6)*.24;gl_FragColor=vec4(mix(vec3(.35,.40,.48),vec3(.82,.88,1.),dark),c*(.55+k*.4));}` })); q.frustumCulled = false; this.drops = new T.Scene(); this.drops.add(q); }
   after(dt, s) { if (!this.rain || this.L.st) return; const w = this.wet; w.t.value = (w.t.value + dt * (1 + s * .03)) % 1000; w.k.value = this.rain; w.v.value = Math.min(3, s / 8); w.dark.value = this.mode === 'clear' ? 0 : 1; this.r.render(this.drops, this.flat); }
-  setReal(on) { this.real = on; if (this.mode) this.look(this.mode); }
+  model() { if (this.car) return; this.car = makeCar(this.texSize, this.u); this.scene.add(this.car); this.mirror = this.car.clone(true); this.mirror.scale.y = -1; this.scene.add(this.mirror); }
+  setReal(on) { this.real = on; if (!on) this.model(); if (this.mode) this.look(this.mode); }
   place(dt, s) { // puts the photo on the screen and the camera where the photographer stood
     const st = this.L.st, L = this.L, o = this.shots[this.shot], c = o.c, H = this.h, W = this.w, k = st ? Math.min(W * (L.wide || .56) / c.sw, H * .62 / c.sh) : Math.min(H * .74 / c.sh, W * .42 / c.sw);
     const x = W * ((st ? L.x || .5 : .478) - (L.x ? .30 : .14) * this.panel) - c.sw * k / 2, y = st ? H * (L.foot || .725) - c.sh * k : H * .965 - c.sh * k, bob = st ? 0 : Math.sin(this.dist * .9) * Math.min(1, s / 8) * .8, ox = x - c.sx * k, oy = y - c.sy * k, F = c.f * k, px = ox + c.cx * k, py = oy + c.cy * k, n = .2, cam = this.cam;
@@ -173,18 +172,18 @@ void main(){vec2 q=vec2(p.x*a,p.y);float c=lay(q,17.,4.2)*.55+lay(q+3.1,27.,5.4)
   look(m) {
     this.mode = m; const l = this.L = LOOK[m], u = this.u; for (const k of ['eTop', 'eMid', 'eHor', 'eGnd', 'eGlow', 'sky0', 'sky1']) u[k].value.set(l[k]);
     u.fogC.value.set(l.fog); u.fogF.value = l.far; u.roadC.value.set(l.road); u.walkC.value.set(l.walk); u.lineC.value.set(l.line); u.eBox.value = l.box; u.eCity.value = l.city; u.night.value = l.night; u.key.value.set(...l.key).normalize(); u.mode.value = { city: 0, dusk: 1, clear: 2, studio: 3, liquid: 4, carbon: 5, pearl: 6 }[m];
-    const st = !!l.st, real = this.real, own = this.photo && !st && !real; this.blocks.forEach(b => b.visible = m === 'city'); this.glow.visible = m === 'city'; this.wood.forEach(b => b.visible = m === 'dusk'); this.road.visible = !st; this.floor.visible = st; this.mirror.visible = st && !real && m !== 'liquid'; this.car.visible = !own && !real; this.shot = l.shot || (st ? 'front34' : 'rear34'); if (this.photo) this.photo.visible = !!own;
-    this.car.u.lamps.value = m === 'clear' || l.light ? .25 : 1;
+    const st = !!l.st, real = this.real, own = this.photo && !st && !real; this.blocks.forEach(b => b.visible = m === 'city'); this.glow.visible = m === 'city'; this.wood.forEach(b => b.visible = m === 'dusk'); this.road.visible = !st; this.floor.visible = st; if (this.car) { this.mirror.visible = st && !real && m !== 'liquid'; this.car.visible = !own && !real; } this.shot = l.shot || (st ? 'front34' : 'rear34'); if (this.photo) this.photo.visible = !!own;
+    if (this.car) this.car.u.lamps.value = m === 'clear' || l.light ? .25 : 1;
   }
   size(w, h, q) { this.r.setPixelRatio(1); this.r.setSize(Math.round(w * q), Math.round(h * q), false); this.cam.aspect = w / h; this.u.aspect.value = w / h; this.w = w; this.h = h; }
   // s: speed m/s, turn: -1..1 bend, brake: 0..1, dt seconds, spin: studio angle
   draw(s, turn, brake, dt, spin, shift) {
     const u = this.u, l = this.L, c = this.cam, st = l.st; if (this.mode === 'liquid') u.uT.value = (u.uT.value + dt * (.16 + Math.min(.5, s * .014))) % 1000; u.fogF.value = l.far * (1 - (st ? 0 : this.fog * .62 + this.rain * .2)); if (this.fog && !st) u.fogC.value.set(l.fog).lerp(C(this.mode === 'clear' ? 0xe4e7ea : this.mode === 'dusk' ? 0x9b8a9c : 0x3a3a46), this.fog * .75); else u.fogC.value.set(l.fog); u.haze.value = st ? 0 : Math.min(.95, this.fog * .92 + this.rain * .25); if (!st) for (const n of ['sky0', 'sky1']) u[n].value.set(l[n]).lerp(u.fogC.value, this.fog * .8 + this.rain * .25); this.dist = (this.dist + s * dt) % (P * 840);
-    u.uScroll.value = this.dist % (P * 1); u.eScroll.value = (this.dist * .16) % 1000; this.bendT += (turn - this.bendT) * Math.min(1, dt * 1.6); u.uBend.value = this.bendT * .0032; u.brake.value = brake; this.car.u.brake.value = brake;
+    u.uScroll.value = this.dist % (P * 1); u.eScroll.value = (this.dist * .16) % 1000; this.bendT += (turn - this.bendT) * Math.min(1, dt * 1.6); u.uBend.value = this.bendT * .0032; u.brake.value = brake; if (this.car) this.car.u.brake.value = brake;
     if (!this.real) for (const w of this.car.wheels) w.rotation.z -= w.dir * s * dt / .335;
-    if (st) { this.car.rotation.y = this.mirror.rotation.y = this.sh.rotation.y = spin; } else { this.car.rotation.y = this.sh.rotation.y = -this.bendT * .10; if (this.photo) this.photo.rotation.y = -Math.PI / 2; }
-    this.car.position.y = st ? 0 : Math.sin(this.dist * .9) * .004 * Math.min(1, s / 8);
-    if (this.real) { this.car.rotation.y = this.sh.rotation.y = 0; this.place(dt, s); this.r.clear(); this.r.render(this.back, this.o); this.r.render(this.scene, c); this.r.render(this.top, this.flat); this.after(dt, s); return; }
+    if (this.real) { /* a photo does not turn */ } else if (st) { this.car.rotation.y = this.mirror.rotation.y = this.sh.rotation.y = spin; } else { this.car.rotation.y = this.sh.rotation.y = -this.bendT * .10; if (this.photo) this.photo.rotation.y = -Math.PI / 2; }
+    if (!this.real) this.car.position.y = st ? 0 : Math.sin(this.dist * .9) * .004 * Math.min(1, s / 8);
+    if (this.real) { this.sh.rotation.y = 0; this.place(dt, s); this.r.clear(); this.r.render(this.back, this.o); this.r.render(this.scene, c); this.r.render(this.top, this.flat); this.after(dt, s); return; }
     u.uHz.value = .548; c.matrixAutoUpdate = c.matrixWorldAutoUpdate = true;
     c.fov = l.fov + (st ? 0 : Math.min(5, s * .16)); c.position.set(...l.cam); if (!st) c.position.z += this.bendT * .5; else if (c.aspect < 1.6) c.position.multiplyScalar(1.6 / c.aspect); c.lookAt(l.look[0], l.look[1], l.look[2] + (st ? 0 : this.bendT * 1.4));
     c.setViewOffset(this.w, this.h, ((shift && shift[0] || 0) + .14 * this.panel) * this.w, (shift && shift[1] || 0) * this.h, this.w, this.h); c.updateProjectionMatrix();

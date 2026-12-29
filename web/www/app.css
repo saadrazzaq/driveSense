@@ -67,3 +67,5 @@ body[data-theme=carbon] #speedBox{position:absolute;left:0;right:0;top:6.6rem;wi
 body[data-theme=carbon] #stat{left:auto;right:2.1rem;text-align:right}body[data-theme=carbon] #ahead{left:52%}
 .themes{grid-template-columns:repeat(3,minmax(0,1fr))}.themes img{height:9.4rem}.themes b{font-size:1.25rem}.themes span{font-size:1rem;line-height:1.25}@media(prefers-reduced-motion:reduce){#dial #arc{transition:none}}
 body[data-theme=carbon] #ahead{left:43%;max-width:21rem}body[data-theme=carbon].side #spd{left:1.4rem;transform:scale(.52);transform-origin:0 0}body[data-theme=carbon].side #speedBox{text-align:center}body[data-theme=carbon].side #limit{margin:0}body[data-theme=carbon].side #limS{left:10.6rem}body[data-theme=carbon].side #ahead,body[data-lay=st].side #ahead{left:18.5rem;transform:none;max-width:19rem}.themes button{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
+.row .ok{color:#48cf87;flex:none}[data-tone=light] .row .ok{color:#127a43}
+.foot{position:sticky;bottom:-2rem;justify-content:flex-end;background:var(--sheet);padding:.8rem 0 2rem;margin-bottom:-2rem}

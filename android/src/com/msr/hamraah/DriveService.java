@@ -3,7 +3,7 @@ import android.app.*; import android.content.*; import android.location.*; impor
 /** Listens to GPS, writes the trip log and plays the speed tones, also while another app is open. It never talks to the car. */
 public class DriveService extends Service implements LocationListener {
     interface Watcher { void gps(String json); }
-    static volatile Watcher watcher; static volatile boolean settingsChanged = true; static volatile int roadLimit; static volatile long roadLimitAt;
+    static volatile Watcher watcher; static volatile boolean settingsChanged = true; static volatile boolean testTone; static volatile int roadLimit; static volatile long roadLimitAt;
     private final Trip trip = new Trip(); private final Alarm alarm = new Alarm(); private final Handler main = new Handler(Looper.getMainLooper());
     private LocationManager gps; private Location before; private long lastFix, saved, asked; private double accel; private int limit = 60, margin; private boolean sound = true, listening; private String file = ""; private AudioTrack tone; private long hardAt;
     static void start(Context c) { Intent i = new Intent(c, DriveService.class); try { if (Build.VERSION.SDK_INT >= 26) Context.class.getMethod("startForegroundService", Intent.class).invoke(c, i); else c.startService(i); } catch (Exception e) { Logs.event(c, "service", "not started: " + (e.getCause() != null ? e.getCause() : e)); } }
@@ -16,7 +16,7 @@ public class DriveService extends Service implements LocationListener {
         IntentFilter u = new IntentFilter(Intent.ACTION_MEDIA_MOUNTED); u.addAction(Intent.ACTION_MEDIA_EJECT); u.addAction(Intent.ACTION_MEDIA_UNMOUNTED); u.addAction(Intent.ACTION_MEDIA_REMOVED); u.addAction(Intent.ACTION_MEDIA_BAD_REMOVAL); u.addDataScheme("file"); registerReceiver(usb, u); registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); Player.get(this); Signals.get(this); Obd.use(this, Prefs.text(this, "obd"));
         main.post(health);
     }
-    @Override public int onStartCommand(Intent i, int f, int id) { listen(); return START_STICKY; }
+    @Override public int onStartCommand(Intent i, int f, int id) { startForeground(1, note()); listen(); if (testTone) { testTone = false; Player.get(this).bump(); chime(); } return START_STICKY; }
     private void listen() {
         if (listening) return; if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
         try { gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, 200, 0, this); listening = true; asked = SystemClock.elapsedRealtime(); Logs.event(this, "gps", "listening, on: " + gps.isProviderEnabled(LocationManager.GPS_PROVIDER)); } catch (RuntimeException e) { Logs.event(this, "gps", e.toString()); }
