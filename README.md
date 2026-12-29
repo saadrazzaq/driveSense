@@ -1,14 +1,15 @@
-# HamRaah
+# DriveSense
+by Muhammad Saad Razzaq
 
 A car home screen for Android panels, with a real wine-red Raize (or a 3D model), GPS speed, speed alerts, prayer times, a music player for panel and USB songs, and trip logs.
-Developed by MSR (Muhammad Saad Razzaq). Android 5.0 and newer.
+Android 5.0 and newer.
 
-![HamRaah](docs/preview.png)
+![DriveSense](docs/preview.png)
 
-**Install:** open [release/HamRaah.apk](release/HamRaah.apk) on the car panel.
+**Install:** open [release/DriveSense.apk](release/DriveSense.apk) on the car panel.
 
 ## What it records
-Everything stays on the panel, in `Download/HamRaah`.
+Everything stays on the panel, in `Download/DriveSense`.
 
 | File | Content |
 |---|---|
@@ -44,6 +45,9 @@ Ubuntu 24.04: `apt install aapt apksigner zipalign dalvik-exchange libandroid-23
 
 ## Parts
 `web/src/car/` cut-outs of the real car (from dealer photos: for your own use, do not publish), `web/src/car.js` the 3D car, `web/src/world.js` the scenes, `web/src/app.js` the screen, `android/src` GPS, logs, alerts, music (`Player.java`).
-Change the paint: `0x70091c` in `car.js`. Change the name: `HamRaah` in `AndroidManifest.xml` and `web/www/index.html`.
+Change the paint: `0x70091c` in `car.js`. Change the name: `DriveSense` in `AndroidManifest.xml` and `web/www/index.html`.
 
 Map data © OpenStreetMap contributors (ODbL). Uses three.js (MIT), qrcode-generator (MIT) and Figtree (OFL). Weather by Open-Meteo.com (CC BY 4.0).
+
+## Live demo page
+`cd web && node build-demo.cjs` writes a public page to `demo/`. It contains the 3D car only, not the photos of the real car. Publish the content of `demo/` with GitHub Pages from a public repository.

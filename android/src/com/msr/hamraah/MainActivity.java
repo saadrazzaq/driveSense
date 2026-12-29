@@ -10,7 +10,7 @@ public class MainActivity extends Activity implements DriveService.Watcher, Play
         web.addJavascriptInterface(new Bridge(), "App"); android.widget.FrameLayout f = new android.widget.FrameLayout(this); f.addView(web); rear = new RearCamera(this); f.addView(rear); voice = new Voice(this); setContentView(f); web.loadUrl("file:///android_asset/index.html");
         if (Build.VERSION.SDK_INT >= 23) { ArrayList<String> p = new ArrayList<String>(); for (String x : new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}) if (checkSelfPermission(x) != PackageManager.PERMISSION_GRANTED) p.add(x); if (!p.isEmpty()) requestPermissions(p.toArray(new String[0]), 1); }
     }
-    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { DriveService.start(this); Player.get(this).search(); for (int i = 0; i < r.length; i++) if (p[i].equals(Manifest.permission.ACCESS_FINE_LOCATION) && r[i] != PackageManager.PERMISSION_GRANTED) toast("Without location, HamRaah cannot show your speed."); }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { DriveService.start(this); Player.get(this).search(); for (int i = 0; i < r.length; i++) if (p[i].equals(Manifest.permission.ACCESS_FINE_LOCATION) && r[i] != PackageManager.PERMISSION_GRANTED) toast("Without location, DriveSense cannot show your speed."); }
     @Override protected void onResume() { super.onResume(); front = true; full(); web.onResume(); DriveService.watcher = this; Player.screen = this; Signals.watcher = this; Obd.watcher = this; DriveService.start(this); main.post(song); }
     @Override protected void onPause() { front = false; DriveService.watcher = null; Player.screen = null; Signals.watcher = null; Obd.watcher = null; rear.hide("app left"); Player.get(this).remember(); main.removeCallbacks(song); web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { main.removeCallbacksAndMessages(null); voice.close(); web.destroy(); super.onDestroy(); }
@@ -107,7 +107,7 @@ public class MainActivity extends Activity implements DriveService.Watcher, Play
             MediaController c = player; if (c != null) { MediaController.TransportControls t = c.getTransportControls(); PlaybackState p = c.getPlaybackState(); if (k.equals("next")) t.skipToNext(); else if (k.equals("prev")) t.skipToPrevious(); else if (p != null && p.getState() == PlaybackState.STATE_PLAYING) t.pause(); else t.play(); return; }
             int code = k.equals("next") ? KeyEvent.KEYCODE_MEDIA_NEXT : k.equals("prev") ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE; AudioManager a = (AudioManager) getSystemService(AUDIO_SERVICE); a.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code)); a.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
         }
-        @JavascriptInterface public void home() { settings(Settings.ACTION_HOME_SETTINGS, "Press the Home button and choose HamRaah, then Always."); }
+        @JavascriptInterface public void home() { settings(Settings.ACTION_HOME_SETTINGS, "Press the Home button and choose DriveSense, then Always."); }
         @JavascriptInterface public void access() { settings("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", "This panel has no page for it. The music buttons still work."); }
         @JavascriptInterface public void pickPhoto() {
             File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "my-car.png"); if (f.canRead()) try { usePhoto(new FileInputStream(f)); return; } catch (IOException e) { /* choose one instead */ }
@@ -115,8 +115,8 @@ public class MainActivity extends Activity implements DriveService.Watcher, Play
         }
         @JavascriptInterface public void clearPhoto() { photo().delete(); }
         @JavascriptInterface public void share(boolean places) { Logs.zip(MainActivity.this, places, new Runnable() { public void run() {
-            Intent i = new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, LogProvider.ZIP).putExtra(Intent.EXTRA_SUBJECT, "HamRaah logs").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("HamRaah logs", LogProvider.ZIP));
-            try { startActivity(Intent.createChooser(i, "Share the HamRaah logs").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); } catch (RuntimeException e) { toast("Saved in Download/HamRaah as " + Logs.ZIP); }
+            Intent i = new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, LogProvider.ZIP).putExtra(Intent.EXTRA_SUBJECT, "DriveSense logs").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("DriveSense logs", LogProvider.ZIP));
+            try { startActivity(Intent.createChooser(i, "Share the DriveSense logs").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); } catch (RuntimeException e) { toast("Saved in Download/DriveSense as " + Logs.ZIP); }
         } }, new Runnable() { public void run() { toast("The file could not be made. Is the storage full?"); } }); }
     }
 }

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>DriveSense live demo</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Try DriveSense, a home screen for Android car panels, in your browser."><link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Fig;font-weight:500;src:url(app/figtree-latin-500-normal.woff2)}@font-face{font-family:Fig;font-weight:700;src:url(app/figtree-latin-700-normal.woff2)}
+*{box-sizing:border-box;min-width:0;margin:0}body{background:#2a1c3c;color:#fff;font:500 17px/1.5 Fig,system-ui,sans-serif;color-scheme:dark}a{color:inherit}
+.in{max-width:1240px;margin:auto;padding:0 max(4vw,16px)}
+.top{background:linear-gradient(#262659,#7d4377 55%,#f0936c);padding:clamp(22px,3vw,40px) 0 clamp(60px,9vw,130px)}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 32px;margin-bottom:24px}h1{font-size:clamp(40px,6vw,68px);line-height:1;letter-spacing:-.03em}.by{font-size:20px;color:#ffd9cb;margin-top:6px}.head p{max-width:34em}
+.unit{background:#0b0b12;border-radius:clamp(12px,2vw,28px);padding:clamp(6px,1.1vw,16px);box-shadow:0 30px 70px rgba(20,8,30,.55)}iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:clamp(7px,1.2vw,16px);background:#0b0b14}
+.ctl{background:#1c1329;margin-top:calc(-1*clamp(42px,7vw,104px));border-radius:22px;padding:20px clamp(16px,2.4vw,30px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px 30px;position:relative}
+fieldset{border:0;padding:0}legend,label{display:block;font-weight:700;margin-bottom:9px;padding:0}.b{display:flex;flex-wrap:wrap;gap:8px}button,.full{font:inherit;color:#fff;background:#3b2a52;border:0;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}button:hover,.full:hover{background:#4d3869}button[aria-pressed=true]{background:#c21f3e}:focus-visible{outline:3px solid #ffd9cb;outline-offset:2px}input{width:100%;height:44px;accent-color:#f0708a;margin:0}
+.more{padding:clamp(36px,5vw,72px) 0}.more h2{font-size:clamp(27px,3.4vw,40px);line-height:1.1;letter-spacing:-.02em;margin-bottom:26px}.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 44px}h3{font-size:21px;margin-bottom:4px}.f p{color:#ddd1e8}
+.note{background:#f0936c;color:#2a1224;padding:clamp(28px,4vw,48px) 0}.note p{max-width:62em}.note p+p{margin-top:10px}@media(min-width:1000px){.ctl{grid-template-columns:1.25fr .8fr 1fr 1.3fr}}footer{padding:26px 0 34px;color:#ddd1e8;font-size:15px}
+</style></head><body>
+<div class="top"><div class="in"><div class="head"><div><h1>DriveSense</h1><div class="by">by Muhammad Saad Razzaq</div></div><p>A home screen for Android car panels: your car, your speed, the road ahead and your music. This is the real app, running on a made-up drive.</p></div>
+<div class="unit"><iframe id="app" src="app/index.html?theme=city&amp;full=1&amp;sig=1&amp;obd=1" title="DriveSense, live demo" allow="fullscreen"></iframe></div></div></div>
+<div class="in"><div class="ctl">
+<fieldset><legend>Theme</legend><div class="b" id="t"><button data-t="city" aria-pressed="true">Night City</button><button data-t="studio" aria-pressed="false">Studio</button><button data-t="dusk" aria-pressed="false">Dusk Drive</button><button data-t="clear" aria-pressed="false">Clear Road</button></div></fieldset>
+<fieldset><legend>Weather</legend><div class="b" id="w"><button data-w="0" aria-pressed="true">Clear</button><button data-w="65" aria-pressed="false">Rain</button><button data-w="45" aria-pressed="false">Fog</button></div></fieldset>
+<div><label for="v">Speed: <span id="vo">changes by itself</span></label><input id="v" type="range" min="0" max="110" value="45"></div>
+<fieldset><legend>Open</legend><div class="b" id="s"><button data-s="map">Map</button><button data-s="songs">Songs</button><button data-s="widgets">Widgets</button><a class="full" href="app/index.html?theme=city&amp;full=1&amp;sig=1&amp;obd=1">Full screen</a></div></fieldset>
+</div></div>
+<section class="more"><div class="in"><h2>What it does in the car</h2><div class="f">
+<div><h3>Shows the real road</h3><p>Limits, speed cameras, bumps and bends from OpenStreetMap. Roads you have driven work later without internet.</p></div>
+<div><h3>Plays your songs</h3><p>MP3 files from the panel and from USB sticks, with a small song list beside your car.</p></div>
+<div><h3>Follows the weather</h3><p>Rain and fog appear on the road when the panel has internet, and disappear when it does not.</p></div>
+<div><h3>Keeps your trips</h3><p>Every drive is recorded on the panel, with a map, speeds and service reminders.</p></div>
+<div><h3>Reads the car</h3><p>Engine, fuel and battery with an OBD2 adapter. It only reads and never changes anything.</p></div>
+<div><h3>Made for Pakistan</h3><p>Prayer times, Qibla, driving on the left, and voice alerts in English or Urdu.</p></div>
+</div></div></section>
+<section class="note"><div class="in"><p><strong>About this demo.</strong> The roads, songs, car data and weather here are samples, and the place is Karachi. The street is a drawing. It never shows real traffic.</p><p>On a phone, use Full screen and turn the phone sideways. DriveSense helps, but road signs and your own eyes always come first.</p></div></section>
+<footer><div class="in">© 2026 Muhammad Saad Razzaq. Map data © OpenStreetMap contributors. Weather by Open-Meteo.com. Built with three.js.</div></footer>
+<script>
+{const f=document.getElementById('app'),D=()=>f.contentWindow&&f.contentWindow.DEMO,$=i=>document.getElementById(i),group=(id,k,go)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!D())return;if(k!=='s')for(const x of $(id).children)x.setAttribute('aria-pressed',x===b);go(b.dataset[k])});
+group('t','t',v=>D().theme(v));group('w','w',v=>D().weather(+v));group('s','s',v=>D().show(v));$('v').addEventListener('input',e=>{if(D())D().speed(+e.target.value);$('vo').textContent=e.target.value+' km/h'})}
+</script></body></html>

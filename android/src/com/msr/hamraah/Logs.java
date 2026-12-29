@@ -1,20 +1,21 @@
 package com.msr.hamraah;
 import android.content.*; import android.content.pm.*; import android.hardware.*; import android.os.*; import java.io.*; import java.text.SimpleDateFormat; import java.util.*; import java.util.zip.*; import org.json.*;
-/** Writes everything to Download/HamRaah on the panel. Nothing is sent anywhere. */
+/** Writes everything to Download/DriveSense on the panel. Nothing is sent anywhere. */
 final class Logs {
-    static final String ZIP = "HamRaah-logs.zip";
+    static final String ZIP = "DriveSense-logs.zip";
     private static final long KEEP_MS = 90L * 86400000L, KEEP_BYTES = 300L << 20;
     private static Handler io; private static FileOutputStream trip; private static long synced; private static File root;
     private static synchronized Handler io() { if (io == null) { HandlerThread t = new HandlerThread("logs"); t.start(); io = new Handler(t.getLooper()); } return io; }
     static String stamp(String f) { return new SimpleDateFormat(f, Locale.US).format(new Date()); }
     static synchronized File dir(Context c) {
         if (root != null && root.canWrite()) return root;
-        File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "HamRaah");
+        File d = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), f = new File(d, "DriveSense"), old = new File(d, "HamRaah");
+        if (old.isDirectory() && !f.exists() && old.renameTo(f)) new File(f, "HamRaah-logs.zip").delete(); // logs from before the new name
         if (!((f.isDirectory() || f.mkdirs()) && writable(f))) { f = c.getExternalFilesDir("logs"); if (f == null || !(f.isDirectory() || f.mkdirs())) f = c.getFilesDir(); return f; }
         root = f; return f;
     }
     private static boolean writable(File d) { File t = new File(d, ".test"); try { new FileOutputStream(t).close(); t.delete(); return true; } catch (IOException e) { return false; } }
-    private static void append(File f, String s) { try { FileOutputStream o = new FileOutputStream(f, true); try { o.write(s.getBytes("UTF-8")); } finally { o.close(); } } catch (IOException e) { android.util.Log.w("HamRaah", "log", e); } }
+    private static void append(File f, String s) { try { FileOutputStream o = new FileOutputStream(f, true); try { o.write(s.getBytes("UTF-8")); } finally { o.close(); } } catch (IOException e) { android.util.Log.w("DriveSense", "log", e); } }
     private static String line(String kind, String text) { return stamp("yyyy-MM-dd HH:mm:ss.SSS") + "\t" + kind + "\t" + String.valueOf(text).replace('\n', ' ').replace('\t', ' ') + "\n"; }
     static void event(Context c, String kind, String text) { final Context a = c.getApplicationContext(); final String l = line(kind, text); io().post(new Runnable() { public void run() { append(new File(dir(a), "events-" + stamp("yyyyMMdd") + ".log"), l); } }); }
     static void crash(Context c, Throwable e) { StringWriter w = new StringWriter(); e.printStackTrace(new PrintWriter(w)); append(new File(dir(c), "events-" + stamp("yyyyMMdd") + ".log"), line("CRASH", w.toString())); }
@@ -28,7 +29,7 @@ final class Logs {
         LinkedList<String> l = new LinkedList<String>(); try { BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(new File(dir(c), "trips.jsonl")), "UTF-8")); try { String s; while ((s = r.readLine()) != null) { try { new JSONObject(s); } catch (JSONException e) { continue; } l.addFirst(s); if (l.size() > 60) l.removeLast(); } } finally { r.close(); } } catch (IOException e) { /* no trips yet */ }
         StringBuilder b = new StringBuilder("["); for (String s : l) b.append(b.length() > 1 ? "," : "").append(s); return b.append("]").toString();
     }
-    private static boolean ours(String n) { return n.matches("trip-.*\\.csv|obd-.*\\.csv|events-.*\\.log|trips\\.jsonl|panel\\.txt|HamRaah-logs\\.zip"); }
+    private static boolean ours(String n) { return n.matches("trip-.*\\.csv|obd-.*\\.csv|events-.*\\.log|trips\\.jsonl|panel\\.txt|DriveSense-logs\\.zip"); }
     static void wipe(final Context c) { io().post(new Runnable() { public void run() { closeNow(); File[] l = dir(c).listFiles(); if (l != null) for (File f : l) if (ours(f.getName())) f.delete(); } }); }
     static void prune(final Context c) { io().post(new Runnable() { public void run() {
         File[] l = dir(c).listFiles(); if (l == null) return; Arrays.sort(l, new Comparator<File>() { public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); } });
@@ -39,7 +40,7 @@ final class Logs {
         File d = dir(c), out = new File(d, ZIP), tmp = new File(d, ZIP + ".part"); boolean ok = false;
         try {
             ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(tmp)));
-            try { File[] l = d.listFiles(); if (l != null) for (File f : l) { String n = f.getName(); if (!ours(n) || n.equals(ZIP)) continue; z.putNextEntry(new ZipEntry(n)); if (places || !n.startsWith("trip-")) copy(f, z); else strip(f, z); z.closeEntry(); } z.putNextEntry(new ZipEntry("about.txt")); z.write(("HamRaah logs, " + stamp("yyyy-MM-dd HH:mm") + "\nplaces included: " + places + "\n").getBytes("UTF-8")); z.closeEntry(); } finally { z.close(); }
+            try { File[] l = d.listFiles(); if (l != null) for (File f : l) { String n = f.getName(); if (!ours(n) || n.equals(ZIP)) continue; z.putNextEntry(new ZipEntry(n)); if (places || !n.startsWith("trip-")) copy(f, z); else strip(f, z); z.closeEntry(); } z.putNextEntry(new ZipEntry("about.txt")); z.write(("DriveSense logs, " + stamp("yyyy-MM-dd HH:mm") + "\nplaces included: " + places + "\n").getBytes("UTF-8")); z.closeEntry(); } finally { z.close(); }
             out.delete(); ok = tmp.renameTo(out);
         } catch (IOException e) { append(new File(d, "events-" + stamp("yyyyMMdd") + ".log"), line("zip", e.toString())); }
         new Handler(Looper.getMainLooper()).post(ok ? done : failed);
@@ -59,7 +60,7 @@ final class Logs {
     static int roads(Context c) { String[] l = new File(c.getFilesDir(), "roads").list(); return l == null ? 0 : l.length; }
     // ---- what kind of panel is this
     static void panel(final Context c) { io().post(new Runnable() { public void run() {
-        StringBuilder b = new StringBuilder("HamRaah " + version(c) + "\nwritten " + stamp("yyyy-MM-dd HH:mm") + "\n\n"); ActivityManagerInfo m = new ActivityManagerInfo(c); android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        StringBuilder b = new StringBuilder("DriveSense " + version(c) + "\nwritten " + stamp("yyyy-MM-dd HH:mm") + "\n\n"); ActivityManagerInfo m = new ActivityManagerInfo(c); android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         b.append("maker ").append(Build.MANUFACTURER).append("\nbrand ").append(Build.BRAND).append("\nmodel ").append(Build.MODEL).append("\ndevice ").append(Build.DEVICE).append("\nboard ").append(Build.BOARD).append("\nhardware ").append(Build.HARDWARE).append("\nbuild ").append(Build.DISPLAY).append("\nandroid ").append(Build.VERSION.RELEASE).append(" (").append(Build.VERSION.SDK_INT).append(")\ncpu ").append(Arrays.toString(Build.SUPPORTED_ABIS)).append(", cores ").append(Runtime.getRuntime().availableProcessors()).append("\nram ").append(m.total).append(" MB, free ").append(m.free).append(" MB\nscreen ").append(dm.widthPixels).append("x").append(dm.heightPixels).append(" density ").append(dm.densityDpi).append("\n\nSensors\n");
         SensorManager sm = (SensorManager) c.getSystemService(Context.SENSOR_SERVICE); if (sm != null) for (Sensor s : sm.getSensorList(Sensor.TYPE_ALL)) b.append(s.getName()).append("\n");
         b.append("\nBuilt-in apps of the maker\n"); try { for (PackageInfo p : c.getPackageManager().getInstalledPackages(0)) if ((p.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0 && !p.packageName.startsWith("com.android.") && !p.packageName.startsWith("com.google.") || p.packageName.contains("webview")) b.append(p.packageName).append(" ").append(p.versionName).append("\n"); } catch (RuntimeException e) { b.append("list not available\n"); }

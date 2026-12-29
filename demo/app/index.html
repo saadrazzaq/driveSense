@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>DriveSense</title><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="stylesheet" href="app.css"></head>
+<body data-theme="city"><canvas id="c"></canvas><img id="still" alt="">
+<div id="hello" aria-hidden="true"><b>DriveSense</b><span>by Muhammad Saad Razzaq</span></div>
+<main id="ui">
+<section id="spd"><button id="speedBox" aria-label="Speed"><b id="speed">0</b><span id="unit">km/h</span></button><button id="limit" aria-label="Your speed limit"><b id="limN">60</b></button><span id="limS"></span></section>
+<button id="ahead" class="none"></button>
+<section id="stat"><div id="clock">--:--</div><div id="sub"></div><button id="state"><i id="gdot"></i><span id="gtx">Looking for GPS</span></button></section>
+<section id="cards">
+<button class="card" id="w0"></button>
+<button class="card" id="w1"></button>
+<div class="card" id="media"><div class="song"><div id="art"></div><div><b id="mt">No music playing</b><span id="ma">Tap to open music</span></div></div><div class="keys"><button data-m="prev" aria-label="Previous"></button><button data-m="play" aria-label="Play or pause"></button><button data-m="next" aria-label="Next"></button><button data-m="list" aria-label="Song list"></button></div><i id="bar"><i></i></i></div>
+</section>
+<nav id="dock"></nav></main>
+<div id="mapbox" class="pop" hidden><header><h1 id="mapn">Live map</h1><button data-m="out" aria-label="Zoom out"></button><button data-m="in" aria-label="Zoom in"></button><button data-m="close" aria-label="Close"></button></header><div class="mapw"><canvas id="mapc"></canvas><i>© OpenStreetMap contributors</i></div><div class="two"><button class="go soft" data-m="save">Save this area</button><button class="go soft" data-m="app">Other map app</button></div></div>
+<div id="songs" class="pop" hidden><header><h1>Songs</h1><button data-s="shuffle" aria-label="Shuffle"></button><button data-s="find" aria-label="Search for songs again"></button><button data-s="close" aria-label="Close"></button></header><div id="tabs"></div><div id="list"></div><footer><span id="pa">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Place in the song"><span id="pb">0:00</span></footer><button data-s="app" class="go soft">Open another music app</button></div>
+<div id="sheet" hidden><div id="panel"><header><h1 id="sh"></h1><button id="close" aria-label="Close"></button></header><div id="sb"></div></div></div>
+<div id="toast" role="status"></div><script src="app.js"></script></body></html>

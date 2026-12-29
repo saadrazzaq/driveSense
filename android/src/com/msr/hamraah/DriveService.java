@@ -11,7 +11,7 @@ public class DriveService extends Service implements LocationListener {
     @Override public void onCreate() {
         super.onCreate(); startForeground(1, note()); gps = (LocationManager) getSystemService(LOCATION_SERVICE);
         final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler(); if (!(old instanceof Catcher)) Thread.setDefaultUncaughtExceptionHandler(new Catcher(getApplicationContext(), old));
-        Logs.event(this, "service", "started, HamRaah " + Logs.version(this) + ", panel up " + SystemClock.elapsedRealtime() / 1000 + " s"); Logs.panel(this); Logs.prune(this); recover();
+        Logs.event(this, "service", "started, DriveSense " + Logs.version(this) + ", panel up " + SystemClock.elapsedRealtime() / 1000 + " s"); Logs.panel(this); Logs.prune(this); recover();
         IntentFilter f = new IntentFilter(); for (String a : new String[]{Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED, Intent.ACTION_SHUTDOWN, Intent.ACTION_TIME_CHANGED, Intent.ACTION_DEVICE_STORAGE_LOW, "com.fyt.boot.ACCON", "com.fyt.boot.ACCOFF", "com.microntek.bootcheck", "android.intent.action.ACTION_REQUEST_SHUTDOWN"}) f.addAction(a); registerReceiver(car, f);
         IntentFilter u = new IntentFilter(Intent.ACTION_MEDIA_MOUNTED); u.addAction(Intent.ACTION_MEDIA_EJECT); u.addAction(Intent.ACTION_MEDIA_UNMOUNTED); u.addAction(Intent.ACTION_MEDIA_REMOVED); u.addAction(Intent.ACTION_MEDIA_BAD_REMOVAL); u.addDataScheme("file"); registerReceiver(usb, u); registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); Player.get(this); Signals.get(this); Obd.use(this, Prefs.text(this, "obd"));
         main.post(health);
@@ -71,7 +71,7 @@ public class DriveService extends Service implements LocationListener {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), 0); Notification.Builder b = null;
         if (Build.VERSION.SDK_INT >= 26) try { Class<?> ch = Class.forName("android.app.NotificationChannel"); Object o = ch.getConstructor(String.class, CharSequence.class, int.class).newInstance("drive", "Trip recording", 2); NotificationManager.class.getMethod("createNotificationChannel", ch).invoke(getSystemService(NOTIFICATION_SERVICE), o); b = Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(this, "drive"); } catch (Exception e) { b = null; }
         if (b == null) b = new Notification.Builder(this);
-        return b.setSmallIcon(R.drawable.note).setContentTitle("HamRaah is ready").setContentText("Speed, alerts and trip log").setContentIntent(open).setOngoing(true).build();
+        return b.setSmallIcon(R.drawable.note).setContentTitle("DriveSense is ready").setContentText("Speed, alerts and trip log").setContentIntent(open).setOngoing(true).build();
     }
     @Override public void onProviderEnabled(String p) { Logs.event(this, "gps", "switched on"); }
     @Override public void onProviderDisabled(String p) { Logs.event(this, "gps", "switched off"); }
