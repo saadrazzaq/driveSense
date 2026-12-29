@@ -28,18 +28,18 @@ final class Logs {
         LinkedList<String> l = new LinkedList<String>(); try { BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(new File(dir(c), "trips.jsonl")), "UTF-8")); try { String s; while ((s = r.readLine()) != null) { try { new JSONObject(s); } catch (JSONException e) { continue; } l.addFirst(s); if (l.size() > 60) l.removeLast(); } } finally { r.close(); } } catch (IOException e) { /* no trips yet */ }
         StringBuilder b = new StringBuilder("["); for (String s : l) b.append(b.length() > 1 ? "," : "").append(s); return b.append("]").toString();
     }
-    private static boolean ours(String n) { return n.matches("trip-.*\\.csv|events-.*\\.log|trips\\.jsonl|panel\\.txt|HamRaah-logs\\.zip"); }
+    private static boolean ours(String n) { return n.matches("trip-.*\\.csv|obd-.*\\.csv|events-.*\\.log|trips\\.jsonl|panel\\.txt|HamRaah-logs\\.zip"); }
     static void wipe(final Context c) { io().post(new Runnable() { public void run() { closeNow(); File[] l = dir(c).listFiles(); if (l != null) for (File f : l) if (ours(f.getName())) f.delete(); } }); }
     static void prune(final Context c) { io().post(new Runnable() { public void run() {
         File[] l = dir(c).listFiles(); if (l == null) return; Arrays.sort(l, new Comparator<File>() { public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); } });
-        long sum = 0, now = System.currentTimeMillis(); for (File f : l) { String n = f.getName(); if (!n.matches("trip-.*\\.csv|events-.*\\.log")) continue; sum += f.length(); if (sum > KEEP_BYTES || now - f.lastModified() > KEEP_MS && now > 1700000000000L) f.delete(); }
+        long sum = 0, now = System.currentTimeMillis(); for (File f : l) { String n = f.getName(); if (!n.matches("trip-.*\\.csv|obd-.*\\.csv|events-.*\\.log")) continue; sum += f.length(); if (sum > KEEP_BYTES || now - f.lastModified() > KEEP_MS && now > 1700000000000L) f.delete(); }
     } }); }
     /** Makes one ZIP. Without places, the position columns are left out. */
     static void zip(final Context c, final boolean places, final Runnable done, final Runnable failed) { io().post(new Runnable() { public void run() {
         File d = dir(c), out = new File(d, ZIP), tmp = new File(d, ZIP + ".part"); boolean ok = false;
         try {
             ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(tmp)));
-            try { File[] l = d.listFiles(); if (l != null) for (File f : l) { String n = f.getName(); if (!ours(n) || n.equals(ZIP)) continue; z.putNextEntry(new ZipEntry(n)); if (places || !n.endsWith(".csv")) copy(f, z); else strip(f, z); z.closeEntry(); } z.putNextEntry(new ZipEntry("about.txt")); z.write(("HamRaah logs, " + stamp("yyyy-MM-dd HH:mm") + "\nplaces included: " + places + "\n").getBytes("UTF-8")); z.closeEntry(); } finally { z.close(); }
+            try { File[] l = d.listFiles(); if (l != null) for (File f : l) { String n = f.getName(); if (!ours(n) || n.equals(ZIP)) continue; z.putNextEntry(new ZipEntry(n)); if (places || !n.startsWith("trip-")) copy(f, z); else strip(f, z); z.closeEntry(); } z.putNextEntry(new ZipEntry("about.txt")); z.write(("HamRaah logs, " + stamp("yyyy-MM-dd HH:mm") + "\nplaces included: " + places + "\n").getBytes("UTF-8")); z.closeEntry(); } finally { z.close(); }
             out.delete(); ok = tmp.renameTo(out);
         } catch (IOException e) { append(new File(d, "events-" + stamp("yyyyMMdd") + ".log"), line("zip", e.toString())); }
         new Handler(Looper.getMainLooper()).post(ok ? done : failed);
@@ -47,6 +47,16 @@ final class Logs {
     private static void copy(File f, OutputStream o) throws IOException { InputStream i = new FileInputStream(f); try { byte[] b = new byte[16384]; int n; while ((n = i.read(b)) > 0) o.write(b, 0, n); } finally { i.close(); } }
     static String stripRow(String s) { String[] p = s.split(",", -1); StringBuilder b = new StringBuilder(); for (int i = 0; i < p.length; i++) { if (i >= 3 && i <= 6) continue; if (b.length() > 0) b.append(','); b.append(p[i]); } return b.toString(); }
     private static void strip(File f, OutputStream o) throws IOException { BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8")); try { String s; while ((s = r.readLine()) != null) o.write((stripRow(s) + "\n").getBytes("UTF-8")); } finally { r.close(); } }
+    /** The way of one trip as "lat,lon,lat,lon", at most 600 places. */
+    static String way(Context c, String name) {
+        if (!name.matches("trip-[0-9-]+\\.csv")) return "[]"; ArrayList<String> l = new ArrayList<String>(); try { BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(new File(dir(c), name)), "UTF-8")); try { String s; r.readLine(); while ((s = r.readLine()) != null) { String[] p = s.split(",", 7); if (p.length > 5 && p[3].matches("-?[0-9.]+") && p[4].matches("-?[0-9.]+") && p[2].matches("[0-9.]+")) l.add(p[3] + "," + p[4] + "," + p[2]); } } finally { r.close(); } } catch (IOException e) { return "[]"; }
+        StringBuilder b = new StringBuilder("["); int k = Math.max(1, l.size() / 600); for (int i = 0; i < l.size(); i += k) b.append(b.length() > 1 ? "," : "").append(l.get(i)); return b.append("]").toString();
+    }
+    // ---- saved roads
+    private static File road(Context c, String k) { File d = new File(c.getFilesDir(), "roads"); d.mkdirs(); return new File(d, k.replaceAll("[^0-9_-]", "") + ".gz"); }
+    static void saveRoad(Context c, String k, String t) { File f = road(c, k), p = new File(f.getPath() + ".part"); try { OutputStream o = new GZIPOutputStream(new FileOutputStream(p)); try { o.write(t.getBytes("UTF-8")); } finally { o.close(); } if (!p.renameTo(f)) p.delete(); } catch (IOException e) { p.delete(); } }
+    static String loadRoad(Context c, String k) { File f = road(c, k); if (!f.exists()) return ""; try { InputStream i = new GZIPInputStream(new FileInputStream(f)); try { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[16384]; int n; while ((n = i.read(b)) > 0) o.write(b, 0, n); return o.toString("UTF-8"); } finally { i.close(); } } catch (IOException e) { f.delete(); return ""; } }
+    static int roads(Context c) { String[] l = new File(c.getFilesDir(), "roads").list(); return l == null ? 0 : l.length; }
     // ---- what kind of panel is this
     static void panel(final Context c) { io().post(new Runnable() { public void run() {
         StringBuilder b = new StringBuilder("HamRaah " + version(c) + "\nwritten " + stamp("yyyy-MM-dd HH:mm") + "\n\n"); ActivityManagerInfo m = new ActivityManagerInfo(c); android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();

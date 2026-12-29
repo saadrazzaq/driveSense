@@ -14,14 +14,26 @@ Everything stays on the panel, in `Download/HamRaah`.
 |---|---|
 | `trip-*.csv` | every GPS fix of a drive: speed, place, accuracy, GPS gap and delay, acceleration |
 | `events-*.log` | starts, crashes, picture rate (`fps`), free memory, heat, over-limit, hard braking, your marks (`MARK`), power messages of the panel |
+| `obd-*.csv` | engine data once a second, when an OBD2 adapter is in use |
 | `trips.jsonl` | one line per trip |
 | `panel.txt` | model, Android version, memory, sensors, built-in apps of the maker |
 
 Share: Trips and logs → Share. The ZIP leaves out your position unless you switch it on. Logs older than 90 days are removed.
-The app goes online only for the weather (Open-Meteo, position rounded to about 10 km). It sends nothing to the car.
+The app goes online only for the weather and air quality (Open-Meteo, position rounded to about 10 km) and for roads (Overpass, the 2 km square around you). It sends no commands to the car.
 
 ## Music
 Finds mp3, m4a, aac, flac, ogg, opus and wav files on the panel and on USB sticks, also when a stick is plugged in later. The list button on the music card opens the songs.
+
+## Live road
+Roads, limits, speed cameras, bumps, crossings and U-turns come from OpenStreetMap through the Overpass servers. Every part you drive through is kept on the panel and works later without internet. "Save this area" keeps about 15 x 15 km. Many roads in Pakistan have no limit on the map; then your own limit counts.
+
+## Car signals, camera and OBD2
+- **Car signals:** `Signals.java` listens to messages, properties and settings of the panel. `Learner.java` finds the one that follows a switch (off, on, off, on). Nothing is shown that was not taught.
+- **Rear camera:** off until you choose a camera. It closes itself when there is no picture, so the panel's own reverse view can use it.
+- **OBD2:** `Obd.java` sends only the reading questions listed in `ObdData.java`.
+
+## Tests
+`cd web && node test.cjs` (needs Playwright's Chromium), `npx esbuild src/roads.js --bundle --format=esm --outfile=.roads.mjs && node roads.test.mjs`, and `android/test/Check.java`.
 
 ## Build
 Ubuntu 24.04: `apt install aapt apksigner zipalign dalvik-exchange libandroid-23-java openjdk-17-jdk-headless`, and Node.
@@ -34,4 +46,4 @@ Ubuntu 24.04: `apt install aapt apksigner zipalign dalvik-exchange libandroid-23
 `web/src/car/` cut-outs of the real car (from dealer photos: for your own use, do not publish), `web/src/car.js` the 3D car, `web/src/world.js` the scenes, `web/src/app.js` the screen, `android/src` GPS, logs, alerts, music (`Player.java`).
 Change the paint: `0x70091c` in `car.js`. Change the name: `HamRaah` in `AndroidManifest.xml` and `web/www/index.html`.
 
-Uses three.js (MIT) and Figtree (OFL). Weather by Open-Meteo.com (CC BY 4.0).
+Map data © OpenStreetMap contributors (ODbL). Uses three.js (MIT), qrcode-generator (MIT) and Figtree (OFL). Weather by Open-Meteo.com (CC BY 4.0).
