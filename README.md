@@ -27,6 +27,9 @@ The app goes online only for the weather and air quality (Open-Meteo, position r
 ## Music
 Finds mp3, m4a, aac, flac, ogg, opus and wav files on the panel and on USB sticks, also when a stick is plugged in later. The list button on the music card opens the songs.
 
+## Your car and words
+Settings has a number plate field with three plate colours. The plate is drawn on the car and stays on the panel: it is never sent or written to the logs. The full Bismillah stands at the top of the screen (Amiri Quran font, SIL Open Font License) and can be switched off.
+
 ## Live road
 The **Real Map** theme draws the OpenStreetMap roads around the car, with street names, and follows your position and direction. Night City, Dusk Drive and Clear Road are drawings that follow the bends of the real road. On the road you always see the car from behind and its tyres roll with your speed. In Studio, Liquid, Carbon and Pearl the car is parked.
 

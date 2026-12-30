@@ -10,25 +10,30 @@ import frontM from './car/front34-mask.png';
 import rearC from './car/rear34-col.jpg';
 import rearM from './car/rear34-mask.png';
 // colours of the photo in each scene: tint, lamps, street light
-const GRADE = { live: [.92, .84, .94, .75, 0], city: [.86, .80, .96, .9, 1], dusk: [.98, .80, .84, .55, 0], clear: [1.12, 1.12, 1.12, .1, 0], studio: [1.04, 1.0, 1.10, .5, 0], liquid: [1.10, .98, 1.04, .7, 0], carbon: [1.0, 1.0, 1.04, .8, 0], pearl: [1.14, 1.12, 1.12, .2, 0] };
+const GRADE = { live: [1.10, 1.08, 1.09, .5, 0], city: [1.04, 1.0, 1.05, .8, .55], dusk: [1.10, 1.03, 1.04, .4, 0], clear: [1.12, 1.12, 1.12, .1, 0], studio: [1.04, 1.0, 1.10, .5, 0], liquid: [1.10, .98, 1.04, .7, 0], carbon: [1.0, 1.0, 1.04, .8, 0], pearl: [1.14, 1.12, 1.12, .2, 0] };
 T.ColorManagement.enabled = false;
 const C = h => new T.Color(h), P = 168;
 export const LOOK = {
   city: { eTop: 0x39406a, eMid: 0x3d446c, eHor: 0x6b5262, eGnd: 0x0b0b12, eGlow: 0xffffff, box: 0, city: 1, fog: 0x141226, far: 150, sky0: 0x070918, sky1: 0x2a1f3a, road: 0x1b1c24, walk: 0x24242e, line: 0xcfd2dc, night: 1, cam: [-7.9, 4.1, .35], look: [7.5, .75, .35], fov: 47, key: [-.2, .9, .3] },
   dusk: { eTop: 0x2f3068, eMid: 0x8a5a88, eHor: 0xf2a07c, eGnd: 0x1c1830, eGlow: 0xffffff, box: 0, city: 0, fog: 0x8a5878, far: 230, sky0: 0x262659, sky1: 0xf0936c, road: 0x342c42, walk: 0x2e2744, line: 0xffe2cf, night: .55, cam: [-7.4, 2.7, .25], look: [8, 1.15, .25], fov: 44, key: [.75, .5, .35] },
   clear: { eTop: 0xffffff, eMid: 0xdfe4ea, eHor: 0xf4f6f8, eGnd: 0x7d848d, eGlow: 0xffffff, box: .5, city: 0, fog: 0xe9ecf0, far: 125, sky0: 0xdfe5ec, sky1: 0xeef0f3, road: 0xb4bcc5, walk: 0xdadee3, line: 0xffffff, night: 0, cam: [-8.2, 4.0, .3], look: [7.5, .7, .3], fov: 42, key: [.2, .9, .4] },
-  studio: { eTop: 0xe4def6, eMid: 0x7a72a6, eHor: 0xb9aede, eGnd: 0x1d1932, eGlow: 0xffffff, box: .95, city: 0, fog: 0x4b4478, far: 60, sky0: 0x15132b, sky1: 0x8d82bd, road: 0x3b3562, walk: 0x3b3562, line: 0xffffff, night: .25, cam: [6.1, 1.85, 4.9], look: [0, .62, 0], fov: 27, key: [.4, .8, .45], st: 1 }
+  studio: { eTop: 0xe4def6, eMid: 0x7a72a6, eHor: 0xb9aede, eGnd: 0x1d1932, eGlow: 0xffffff, box: .95, city: 0, fog: 0x4b4478, far: 60, sky0: 0x15132b, sky1: 0x8d82bd, road: 0x3b3562, walk: 0x3b3562, line: 0xffffff, night: .25, cam: [6.1, 1.85, 4.9], look: [0, .62, 0], fov: 27, key: [.4, .8, .45], st: 1, wide: .50 }
 };
 LOOK.live = { ...LOOK.dusk, eTop: 0x59647e, eMid: 0x4a5468, eHor: 0x7a8498, eGnd: 0x10151f, fog: 0x1b2638, far: 300, sky0: 0x0a101b, sky1: 0x24324a, road: 0x47546a, walk: 0x1a2435, line: 0xe8eef8, night: .8, cam: [-9.5, 5.2, 0], look: [9, .4, 0], fov: 46, key: [.2, .9, .3] };
 LOOK.liquid = { ...LOOK.studio, eTop: 0xffd9d2, eMid: 0x8a4a78, eHor: 0xf08a78, eGnd: 0x241436, sky0: 0x1a1038, sky1: 0xb0305a, road: 0x4a2358, full: 1, wide: .50, foot: .665 };
 LOOK.carbon = { ...LOOK.studio, eTop: 0xe8ebf0, eMid: 0x4c5158, eHor: 0x888f98, eGnd: 0x08090a, sky0: 0x050607, sky1: 0x24282d, road: 0x101215, cam: [6.6, 1.5, 4.5], shot: 'rear34', x: .66, wide: .40, foot: .70 };
 LOOK.pearl = { ...LOOK.studio, eTop: 0xffffff, eMid: 0xd9dadd, eHor: 0xf6f3f0, eGnd: 0x8c8a8a, sky0: 0xe3e1e0, sky1: 0xffffff, road: 0xf0eeed, night: 0, light: 1, wide: .50, foot: .70 };
-const BACK = `precision highp float;varying vec2 v;uniform sampler2D col,msk;uniform vec3 tint;uniform float lampK,brake,sweep,uScroll,tl,tr,roll,fast;
+// the number plate: photo place to plate place, worked out from its four corners
+const PLATE = `uniform mat3 pm;uniform sampler2D pt;uniform float pk;vec3 plate(vec3 o,vec2 v,vec3 tint){if(pk<.5)return o;vec3 q=pm*vec3(v,1.);q.xy/=q.z;vec2 e=smoothstep(vec2(-.012,-.02),vec2(.004,.008),q.xy)*smoothstep(vec2(1.012,1.02),vec2(.996,.992),q.xy);if(e.x*e.y<=0.)return o;return mix(o,texture2D(pt,clamp(q.xy,0.,1.)).rgb*dot(tint,vec3(.33))*.86*(.90+.10*q.y),e.x*e.y);}`;
+const CORNERS = { back: [[638, 799], [888, 799], [888, 926], [638, 926]], front34: [[217, 626], [342, 630], [344, 728], [217, 719]], rear34: [[1085, 1208], [1261, 1152], [1270, 1236], [1099, 1298]] };
+function plane(n, c) { const P = CORNERS[n].map(p => [(p[0] / 3 - c.sx) / c.sw, 1 - (p[1] / 3 - c.sy) / c.sh]), Q = [[0, 1], [1, 1], [1, 0], [0, 0]], A = []; P.forEach(([x, y], i) => { const [u, v] = Q[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]); }); for (let i = 0; i < 8; i++) { let b = i; for (let j = i; j < 8; j++) if (Math.abs(A[j][i]) > Math.abs(A[b][i])) b = j; [A[i], A[b]] = [A[b], A[i]]; for (let j = 0; j < 8; j++) if (j !== i) { const f = A[j][i] / A[i][i]; for (let k = i; k < 9; k++) A[j][k] -= f * A[i][k]; } } const h = A.map((a, i) => a[8] / a[i]); return new T.Matrix3().set(h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1); }
+const BACK = `precision highp float;varying vec2 v;${PLATE}uniform sampler2D col,msk;uniform vec3 tint;uniform float lampK,brake,sweep,uScroll,tl,tr,roll,fast;
 // the back of a rolling tyre: tread blocks come up from the road and go under the bumper
 float tyre(vec2 q){float x=q.x<.5?(q.x-.0176)/.1425:(.9866-q.x)/.1308;if(x<0.||x>1.||q.y>.172)return -1.;return x;}
 void main(){vec4 m=texture2D(msk,v);if(m.r<.01)discard;vec3 c=texture2D(col,v).rgb,o=c*tint;float l=dot(c,vec3(.3,.59,.11));o=mix(o,o*o*1.45,.40);float wine=smoothstep(.10,.30,c.r-max(c.g,c.b))*(1.-m.g);o*=mix(vec3(1.),vec3(.84,.66,.80),wine);
  float x=tyre(v);if(x>=0.){float sn=clamp((.2143-v.y)/.208,-1.,1.),S=.335*asin(sn),rib=floor(x*5.),e=abs(x-.5);float t=fract((S+roll)/.058+rib*.37+e*.55),b=smoothstep(.0,.07,t)*smoothstep(.36,.29,t);float side=smoothstep(.0,.05,x)*smoothstep(1.,.95,x),up=smoothstep(.172,.150,v.y);
   vec3 r=o*1.5+vec3(.050,.050,.055);r*=1.-b*mix(.80,.50,fast)*side;r+=vec3(.07)*smoothstep(.36,.46,t)*smoothstep(.62,.5,t)*side*mix(1.,.6,fast);o=mix(o,r,up);}
+ o=plate(o,v,tint);
  float s=fract(uScroll/28.)*1.9-.45,w=exp(-pow((v.y-1.2+s*1.1)*4.2,2.));o+=sweep*w*(c*vec3(1.,.72,.45)*.42+vec3(1.,.75,.5)*smoothstep(.35,.9,l)*.14);
  float third=step(.80,v.y),on=third>.5?brake:max(lampK*.8,brake);o=mix(o,o*vec3(.55,.40,.40),m.g*(1.-on)*(1.-third*.4));o+=((c+.06)*(lampK*.55*(1.-third)+brake*1.15)+vec3(1.,.09,.05)*(brake*.58+lampK*.16*(1.-third)))*m.g;
  o=mix(o,vec3(1.,.56,.08)*(.72+.75*l),clamp(m.b*1.5,0.,1.)*(v.x<.5?tl:tr));gl_FragColor=vec4(o,m.r);}`;
@@ -162,15 +167,20 @@ void main(){ground();float r=length(p.xz),z=p.z,x=p.x+uScroll,far=smoothstep(27.
     this.sh = new T.Mesh(g, this.mat(`varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position.x,.012,position.z,1.);}`, `varying vec2 q;void main(){vec2 d=max(abs(q)-vec2(.52,.38),0.)/vec2(.48,.62);float a=1.-smoothstep(0.,1.,length(d));gl_FragColor=vec4(0.,0.,.01,a*a*.80);}`, { t: 1 })); this.sh.renderOrder = 2; this.scene.add(this.sh);
   }
   // the real car: a cut-out photo, drawn over a scene that is seen from the same place as the photo was
+  /** text and kind: white, yellow or green */
+  plate(text, kind) { this.pk.value = text ? 1 : 0; if (!text) return; const c = this.pc || (this.pc = document.createElement('canvas')); c.width = 512; c.height = 256; const g = c.getContext('2d'), bg = kind === 'yellow' ? '#f4c21c' : '#f4f4f1', x0 = kind === 'green' ? 70 : 0; g.fillStyle = bg; g.fillRect(0, 0, 512, 256); if (x0) { g.fillStyle = '#0d6b3c'; g.fillRect(0, 0, x0, 256); } g.strokeStyle = '#1a1a1a'; g.lineWidth = 7; g.strokeRect(9, 9, 494, 238); g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const m = text.length > 8 && /^(.+?)[ -](.+)$/.exec(text), L = m ? [m[1], m[2]] : [text], w = 512 - x0 - 54, big = m ? 118 : 178; L.forEach((t, i) => { g.font = `700 ${big}px Fig,sans-serif`; const k = Math.min(1, w / g.measureText(t).width); g.save(); g.translate(x0 + (512 - x0) / 2, (m ? 74 + i * 112 : 132)); g.scale(k, m ? 1 : Math.min(1.15, .55 + k * .6)); g.fillText(t, 0, 6); g.restore(); });
+    const t = this.pt.value; t.image = c; t.needsUpdate = true; }
   photos() {
+    { const t = new T.Texture(); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; this.pt = { value: t }; this.pk = { value: 0 }; }
     const g = new T.PlaneGeometry(1, 1); this.top = new T.Scene(); this.flat = new T.OrthographicCamera(0, 1, 1, 0, -1, 1);
     for (const [n, c, m] of [['front34', frontC, frontM], ['rear34', rearC, rearM], ['back', backC, backM]]) {
       const tex = src => { const t = new T.Texture(); t.generateMipmaps = false; t.minFilter = T.LinearFilter; const i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; t.ok = 1; if (this.onphoto) this.onphoto(); }; i.src = src; return t; };
-      const u = { col: { value: tex(c) }, msk: { value: tex(m) }, tint: { value: new T.Vector3(1, 1, 1) }, lampK: this.u.lampU, tl: this.u.tl, tr: this.u.tr, brake: this.u.brake, spin: { value: 0 }, sweep: { value: 0 }, uScroll: this.u.uScroll, roll: { value: 0 }, fast: { value: 0 } };
-      const q = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, transparent: true, depthTest: false, depthWrite: false, vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: n === 'back' ? BACK : `precision highp float;varying vec2 v;uniform sampler2D col,msk;uniform vec3 tint;uniform float lampK,brake,spin,sweep,uScroll,tl,tr;
+      const u = { col: { value: tex(c) }, msk: { value: tex(m) }, tint: { value: new T.Vector3(1, 1, 1) }, lampK: this.u.lampU, tl: this.u.tl, tr: this.u.tr, brake: this.u.brake, spin: { value: 0 }, sweep: { value: 0 }, uScroll: this.u.uScroll, pm: { value: plane(n, CAMS[n]) }, pt: this.pt, pk: this.pk, roll: { value: 0 }, fast: { value: 0 } };
+      const q = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, transparent: true, depthTest: false, depthWrite: false, vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: n === 'back' ? BACK : `precision highp float;varying vec2 v;${PLATE}uniform sampler2D col,msk;uniform vec3 tint;uniform float lampK,brake,spin,sweep,uScroll,tl,tr;
 void main(){vec4 m=texture2D(msk,v);if(m.r<.01)discard;vec3 a=texture2D(col,vec2(v.x,.5+v.y*.5)).rgb,b=texture2D(col,vec2(v.x,v.y*.5)).rgb,c=mix(a,b,spin);
  float l=dot(c,vec3(.3,.59,.11));vec3 o=c*tint;o=mix(o,o*o*1.55,${n === 'rear34' ? '.45' : '.30'}*step(.5,sweep));
- float s=fract(uScroll/28.)*1.9-.45;float w=exp(-pow((1.-v.x-s+v.y*.25)*4.2,2.));o+=sweep*w*(c*vec3(1.,.72,.45)*.42+vec3(1.,.75,.5)*smoothstep(.35,.9,l)*.16);
+ o=plate(o,v,tint);float s=fract(uScroll/28.)*1.9-.45;float w=exp(-pow((1.-v.x-s+v.y*.25)*4.2,2.));o+=sweep*w*(c*vec3(1.,.72,.45)*.42+vec3(1.,.75,.5)*smoothstep(.35,.9,l)*.16);
  ${n === 'rear34' ? 'o=mix(o,o*vec3(.52,.40,.40),m.g*(1.-max(lampK,brake)));o+=(c*(lampK*.42+brake*1.0)+vec3(1.,.10,.06)*brake*.42)*m.g;' : 'o+=(c*.55+vec3(.86,.93,1.)*.62)*m.g*lampK;'}
  float ind=${n === 'rear34' ? 'v.x<.7?tl:tr' : 'v.x>.2?tl:tr'};o=mix(o,vec3(1.,.56,.08)*(.72+.75*l),clamp(m.b*1.5,0.,1.)*ind);gl_FragColor=vec4(o,m.r);}` })); q.frustumCulled = false; q.visible = false; this.top.add(q); this.shots[n] = { q, u, c: CAMS[n] };
     }
@@ -193,7 +203,7 @@ void main(){vec2 q=vec2(p.x*a,p.y);float c=lay(q,17.,4.2)*.55+lay(q+3.1,27.,5.4)
   model() { if (this.car) return; this.car = makeCar(this.texSize, this.u); this.scene.add(this.car); this.mirror = this.car.clone(true); this.mirror.scale.y = -1; this.scene.add(this.mirror); }
   setReal(on) { this.real = on; if (!on) this.model(); if (this.mode) this.look(this.mode); }
   place(dt, s) { // puts the photo on the screen and the camera where the photographer stood
-    const st = this.L.st, L = this.L, o = this.shots[this.shot], c = this.mode === 'live' ? CAMS.high : o.c, H = this.h, W = this.w, k = st ? Math.min(W * (L.wide || .56) / c.sw, H * .62 / c.sh) : H * (this.mode === 'live' ? .315 : .53) / c.sh;
+    const st = this.L.st, L = this.L, o = this.shots[this.shot], c = this.mode === 'live' ? CAMS.high : o.c, H = this.h, W = this.w, k = st ? Math.min(W * (L.wide || .56) / c.sw, H * .62 / c.sh) : H * (this.mode === 'live' ? .40 : .53) / c.sh;
     const x = W * ((st ? L.x || .5 : .478) - (L.x ? .30 : .14) * this.panel) - c.sw * k / 2, y = st ? H * (L.foot || .725) - c.sh * k : H * .955 - c.sh * k, bob = st ? 0 : Math.sin(this.dist * .9) * Math.min(1, s / 8) * .8, ox = x - c.sx * k, oy = y - c.sy * k, F = c.f * k, px = ox + c.cx * k, py = oy + c.cy * k, n = .2, cam = this.cam;
     cam.matrixAutoUpdate = false; cam.matrixWorld.set(c.R[0], c.U[0], -c.F[0], c.e[0], c.R[1], c.U[1], -c.F[1], c.e[1], c.R[2], c.U[2], -c.F[2], c.e[2], 0, 0, 0, 1); cam.matrixWorldAutoUpdate = false; cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
     cam.projectionMatrix.makePerspective(-n * px / F, n * (W - px) / F, n * py / F, -n * (H - py) / F, n, 600); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
