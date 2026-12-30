@@ -56,7 +56,7 @@ A parked car whose GPS drifts is held at one place and shows 0 (`Still.java`): i
 
 **Offline map:** the app asks once, while parked, and saves the roads of your city or area from OpenStreetMap in the background. It goes on after the car was switched off and renews itself every month (Settings, Offline map).
 
-The **Real Map** theme draws the OpenStreetMap roads around the car, with street names, and follows your position and direction. City, Open Road and Clear Road are drawings that follow the bends of the real road. On the road you always see the car from behind and its tyres roll with your speed. In Studio, Liquid, Carbon and Pearl the car is parked.
+The **Real Map** theme draws the OpenStreetMap roads around the car, with street names, and follows your position and direction. The roads are real; houses, shops, trees and lamps beside them are made up, because the map does not know them. City, Open Road and Clear Road are drawings that follow the bends of the real road. On the road you always see the car from behind and its tyres roll with your speed. In Studio, Liquid, Carbon and Pearl the car is parked.
 
 Roads, limits, speed cameras, bumps, crossings and U-turns come from OpenStreetMap through the Overpass servers. Every part you drive through is kept on the panel and works later without internet. "Save this area" keeps about 15 x 15 km. Many roads in Pakistan have no limit on the map; then your own limit counts.
 

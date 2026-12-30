@@ -17,7 +17,7 @@ export const LOOK = {
   clear: { eTop: 0xffffff, eMid: 0xdfe4ea, eHor: 0xf4f6f8, eGnd: 0x7d848d, eGlow: 0xffffff, box: .5, city: 0, fog: 0xe9ecf0, far: 125, sky0: 0xdfe5ec, sky1: 0xeef0f3, road: 0xb4bcc5, walk: 0xdadee3, line: 0xffffff, night: 0, cam: [-8.2, 4.0, .3], look: [7.5, .7, .3], fov: 42, key: [.2, .9, .4] },
   studio: { eTop: 0xe4def6, eMid: 0x7a72a6, eHor: 0xb9aede, eGnd: 0x1d1932, eGlow: 0xffffff, box: .95, city: 0, fog: 0x4b4478, far: 60, sky0: 0x15132b, sky1: 0x8d82bd, road: 0x3b3562, walk: 0x3b3562, line: 0xffffff, night: .25, cam: [6.1, 1.85, 4.9], look: [0, .62, 0], fov: 27, key: [.4, .8, .45], st: 1, wide: .50 }
 };
-LOOK.live = { ...LOOK.dusk, eTop: 0x59647e, eMid: 0x4a5468, eHor: 0x7a8498, eGnd: 0x10151f, fog: 0x1b2638, far: 300, sky0: 0x0a101b, sky1: 0x24324a, road: 0x47546a, walk: 0x1a2435, line: 0xe8eef8, night: .8, cam: [-9.5, 5.2, 0], look: [9, .4, 0], fov: 46, key: [.2, .9, .3] };
+LOOK.live = { ...LOOK.dusk, eTop: 0x59647e, eMid: 0x4a5468, eHor: 0x7a8498, eGnd: 0x10151f, fog: 0x161a2a, far: 235, sky0: 0x070918, sky1: 0x232a44, road: 0x2a2b30, walk: 0x3a342f, line: 0x9da0a8, night: .9, cam: [-9.5, 5.2, 0], look: [9, .4, 0], fov: 46, key: [.2, .9, .3] };
 LOOK.liquid = { ...LOOK.studio, eTop: 0xffd9d2, eMid: 0x8a4a78, eHor: 0xf08a78, eGnd: 0x241436, sky0: 0x1a1038, sky1: 0xb0305a, road: 0x4a2358, full: 1, wide: .50, foot: .665 };
 LOOK.carbon = { ...LOOK.studio, eTop: 0xe8ebf0, eMid: 0x4c5158, eHor: 0x888f98, eGnd: 0x08090a, sky0: 0x050607, sky1: 0x24282d, road: 0x101215, cam: [6.6, 1.5, 4.5], shot: 'rear34', x: .66, wide: .40, foot: .70 };
 LOOK.pearl = { ...LOOK.studio, eTop: 0xffffff, eMid: 0xd9dadd, eHor: 0xf6f3f0, eGnd: 0x8c8a8a, sky0: 0xe3e1e0, sky1: 0xffffff, road: 0xf0eeed, night: 0, light: 1, wide: .50, foot: .70 };
@@ -26,7 +26,7 @@ const BRIGHT = { eTop: 0xffffff, eMid: 0xdfe4ea, eHor: 0xf4f6f8, eGnd: 0x7d848d,
 const OTHER = {
   city: { ...BRIGHT, city: 0, fog: 0xdfe6ec, sky0: 0x8fb4d8, sky1: 0xe6edf2, road: 0x8d949c, walk: 0xb9bfc5, line: 0xffffff },
   dusk: { ...BRIGHT, fog: 0xd5e2ea, sky0: 0x5d9bd6, sky1: 0xdcebf4, road: 0x858c92, walk: 0x8da178, line: 0xffffff },
-  live: { ...BRIGHT, fog: 0xe3e9ef, sky0: 0xa9c8e6, sky1: 0xe9f0f5, road: 0xaab6c4, walk: 0xe3e8ec, line: 0xffffff },
+  live: { ...BRIGHT, fog: 0xd8e2e9, far: 265, sky0: 0x5d9bd6, sky1: 0xdcebf4, road: 0x8b8a87, walk: 0xbcab8e, line: 0xffffff },
   studio: { ...BRIGHT, sky0: 0xd3cdea, sky1: 0xf6f4fc, road: 0xd2cbea, walk: 0xd2cbea },
   liquid: { ...BRIGHT, sky0: 0xf3dfe6, sky1: 0xffffff, road: 0xe9bccb },
   carbon: { ...BRIGHT, sky0: 0xc3c9cf, sky1: 0xf3f5f7, road: 0xd3d8dd },
@@ -61,7 +61,7 @@ const fogG = `uniform vec3 fogC;uniform float fogF;float fogA(float d){return 1.
 const shot = f => 'precision highp float;' + graded(f.replace('precision highp float;', ''));
 export class World {
   constructor(canvas, texSize) {
-    const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+    const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: true });
     r.outputColorSpace = T.LinearSRGBColorSpace; r.autoClear = false;
     const u = this.u = { eTop: { value: C(0) }, eMid: { value: C(0) }, eHor: { value: C(0) }, eGnd: { value: C(0) }, eGlow: { value: C(0) }, eBox: { value: 0 }, eCity: { value: 0 }, eScroll: { value: 0 }, key: { value: new T.Vector3(0, 1, 0) }, uBend: { value: 0 }, uScroll: { value: 0 }, uOff: { value: 0 }, fogC: { value: C(0) }, fogF: { value: 100 }, sky0: { value: C(0) }, sky1: { value: C(0) }, roadC: { value: C(0) }, walkC: { value: C(0) }, lineC: { value: C(0) }, night: { value: 0 }, brake: { value: 0 }, mode: { value: 0 }, aspect: { value: 1.7 }, uYaw: { value: 0 }, limitHot: { value: 0 }, uHz: { value: .548 }, haze: { value: 0 }, uT: { value: 0 }, lampU: { value: 0 }, tl: { value: 0 }, tr: { value: 0 }, uDrive: { value: 0 }, uFront: { value: 0 }, day: { value: 0 } };
     this.cam = new T.PerspectiveCamera(45, 1.7, .2, 600); this.scene = new T.Scene(); this.o = new T.Camera();

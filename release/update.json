@@ -1,13 +1,11 @@
 {
- "code": 20,
- "name": "2.6",
+ "code": 21,
+ "name": "2.7",
  "notes": [
-  "DriveSense now looks for new versions by itself. You only press Install",
-  "A parked car shows 0 km/h and stays in its place",
-  "Drag the bar under the song to move forward or back",
-  "Offline map: save your city once, it renews itself every month",
-  "Bismillah and the speed limit sign no longer touch"
+  "Real Map: the car no longer jumps or turns round when you change to another road",
+  "Real Map looks real: asphalt, pavements, houses, shops, trees and street lights, by day and night",
+  "Houses and trees are drawn, the roads and their names are the real ones"
  ],
- "raize": "1e203ab98de9ba1e535bee1b5b60cb89f78fecafccf52eedc93a4565500814fe",
- "cars": "8db9c3fd4c01cb2afafa4fb5809e6ce345b72b2fa5d79c6018e7edd90dacdc66"
+ "raize": "6386007a0745082fc696005be3f9eec7efbb5e27fdd45dfa0f8d179bf35635fb",
+ "cars": "52969d92d1f004783e116ebede95919c5ad8ab5f29e03c69f94889bcd3db5452"
 }

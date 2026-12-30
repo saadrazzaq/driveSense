@@ -1,5 +1,6 @@
 // Live road, live weather, widgets, car data, rear camera and the other extras.
 import { Roads, drawMap, pack } from './roads.js';
+import { Track } from './track.js';
 import offline from './offline.js';
 import qrcode from 'qrcode-generator';
 import { qibla } from './prayer.js';
@@ -25,19 +26,14 @@ export default function extra(X) {
   function fix(o, acc) {
     const p = gps; gps = o; if (o.v > 1.5) { smooth[0]++; smooth[1] += Math.min(1, Math.max(0, Math.abs(acc) - 1.1) / 2); } if (o.km < lastKm - .05) smooth = [0, 0]; if (!demo && S.sDua && o.rec && (!p || !p.rec) && (o.km || 0) < .3) offer(); if (!p || (o.km || 0) < lastKm - .05) days(); lastKm = o.km || 0; if (now() - planAt > 36e5) plan();
     if (S.sos && p && (o.at - p.at) < 3000 && p.v > 9 && (p.v - o.v) / Math.max(.2, (o.at - p.at) / 1000) > 9) crash = now(); if (crash && now() - crash > 3000) { if (o.v < 1.5) sos(); crash = null; } else if (crash && o.v > 4 && now() - crash > 1200) crash = null;
-    if (S.live && o.lat && now() - seenAt > 850) { seenAt = now(); look(o); } slots(); if (o.v > 3 && X.dark() && !sig.on.lights && now() - lit > 5400000) { lit = now(); if (S.sLights) toast('It is getting dark. Check your headlights.'); }
+    if (S.live && o.lat && (o.acc || 5) < 60) track.fix(o, sig.known.reverse ? !!sig.on.reverse : undefined); if (S.live && o.lat && now() - seenAt > 850) { seenAt = now(); look(o); } slots(); if (o.v > 3 && X.dark() && !sig.on.lights && now() - lit > 5400000) { lit = now(); if (S.sLights) toast('It is getting dark. Check your headlights.'); }
   }
   // where the car is right now, between two GPS fixes, on the road it drives on
-  let P = null, under = null, was = 0; const near = (a, b) => ((a - b + 540) % 360) - 180;
-  function pose(dt) {
-    if (!gps || !gps.lat) return P; const v = X.speed(), k = Math.PI / 180, kx = 111320, ky = kx * Math.cos(gps.lat * k), t = Math.min(2.5, Math.max(0, now() - gps.at) / 1000); let la, lo, b = gps.b || 0;
-    if (A && A.fix === gps.at && A.len > 12) { const s = Math.min(A.len - 7, v * t), p = roads.at(A, s), q = roads.at(A, s + 6); la = p[0] / 1e6; lo = p[1] / 1e6; b = roads.bearing(p[0], p[1], q[0], q[1]); }
-    else if (P && v < 1) return P; else { const m = under && under.m; la = gps.lat; lo = gps.lon; if (m && now() - under.at < 4000) { const w = m.w, i = m.i; la = (w.x[i - 1] + (w.x[i] - w.x[i - 1]) * m.t) / 1e6; lo = (w.y[i - 1] + (w.y[i] - w.y[i - 1]) * m.t) / 1e6; b = roads.bearing(w.x[i - 1], w.y[i - 1], w.x[i], w.y[i]); if (m.dir < 0) b = (b + 180) % 360; } la += v * t * Math.cos(b * k) / kx; lo += v * t * Math.sin(b * k) / ky; }
-    if (!P || Math.hypot((la - P.la) * kx, (lo - P.lo) * ky) > 70) return P = { la, lo, b }; const g = 1 - Math.exp(-dt * 2.6); P.la += v * dt * Math.cos(P.b * k) / kx; P.lo += v * dt * Math.sin(P.b * k) / ky; P.la += (la - P.la) * g; P.lo += (lo - P.lo) * g; P.b = (P.b + near(b, P.b) * (1 - Math.exp(-dt * 3.2)) + 360) % 360; return P;
-  }
+  const track = new Track(roads); let was = 0;
+  function pose(dt) { return track.step(dt, now(), X.speed()) || (gps && gps.lat ? { la: gps.lat, lo: gps.lon, b: gps.b || 0 } : null); }
   function look(o) {
-    roads.around(o.lat, o.lon, net()); if (roads.stamp !== was) { was = roads.stamp; X.redraw(); } const m = (o.acc || 5) < 40 ? roads.match(o.lat, o.lon, o.b, o.v > 1.5) : null; list = []; curve = null; A = null; under = m ? { m, at: now() } : under;
-    if (m) { road = m.w; roadAt = now(); if (o.v > 1.5) { A = roads.ahead(m, 900, o.lat); A.fix = o.at; list = roads.next(A, o.lat, o.v * 3.6); const s = roads.side(A, 75, o.lat); if (s !== null) curve = Math.max(-1.25, Math.min(1.25, s / 5625 / .0032)); } } else if (now() - roadAt > 8000) road = null;
+    roads.around(o.lat, o.lon, net()); if (roads.stamp !== was) { was = roads.stamp; X.redraw(); } const m = track.m; list = []; curve = null; A = m ? track.A : null; if (A) A.fix = o.at;
+    if (m) { road = m.w; roadAt = now(); if (o.v > 1.5 && A) { list = roads.next(A, o.lat, o.v * 3.6); const s = roads.side(A, 75, o.lat); if (s !== null) curve = Math.max(-1.25, Math.min(1.25, s / 5625 / .0032)); } } else if (now() - roadAt > 8000) road = null;
     call('roadLimit', road && road.s || 0); const n = list.find(x => x.m < (FAR[x.k] || 0)); chip(n); for (const x of list) if (TELL[x.k] && x.m < TELL[x.k] && (x.k !== 'bump' || o.v > 7)) say(x.k); X.limitChanged();
   }
   function chip(n) {
@@ -174,5 +170,5 @@ export default function extra(X) {
   Object.assign(window.HR, { key, dua, obd(o) { obd = o; obdAt = now(); slots(); }, signals(o) { const r = sig.on.reverse; sig = o; for (const k of ['left', 'right']) if (o.on[k]) till[k] = now() + 1000; slots(); X.redraw(); if (sig.on.reverse !== r) log('reverse', String(!!sig.on.reverse)); }, taught, camera(i, w, t) { if (/no picture|cannot open|error/.test(w)) toast('Camera ' + (i + 1) + ' gave no picture.'); else if (t && w === 'closed by hand') toast('If the picture was right, choose this camera.'); } });
   addEventListener('online', () => { wAt = 0; weather(); }); addEventListener('offline', () => { wx = null; weather(); }); if (!demo) sig = JSON.parse(call('signals') || '{"on":{},"known":{}}');
   const know = k => sig.known[k] ? !!sig.on[k] : null, lights = () => ({ head: know('lights'), pedal: know('pedal'), left: !!sig.on.left || now() < till.left, right: !!sig.on.right || now() < till.right, rev: !!sig.on.reverse });
-  return { pose, roads, boards, parts, offer, sing, now3: () => [A, road], lights, dark: X.dark, fix, weather, slots, widgets, click, settings, map, mapOn: () => mapOn, curve: () => S.live && gps && now() - seenAt < 4000 ? curve : null, limit: () => S.live && road && road.s ? road.s : 0, obdSpeed: () => fresh() && obd.v >= 0 && now() - obdAt < 1500 ? obd.v / 3.6 : null, wx: () => wx, demo(o) { Object.assign(sig, o.sig || {}); if (o.wx) wx = { at: now(), ...o.wx }; if (o.obd) { obd = o.obd; obdAt = now() + 1e7; } weather(); slots(); }, dueNow() { if (S.care.odo && Object.keys(CARE).some(k => { const d = due(k); return d !== null && d <= 0; })) say('service', 864e5); } };
+  return { pose, roads, track, boards, parts, offer, sing, now3: () => [track.A, track.m ? track.m.w : road], lights, dark: X.dark, fix, weather, slots, widgets, click, settings, map, mapOn: () => mapOn, curve: () => S.live && gps && now() - seenAt < 4000 ? curve : null, limit: () => S.live && road && road.s ? road.s : 0, obdSpeed: () => fresh() && obd.v >= 0 && now() - obdAt < 1500 ? obd.v / 3.6 : null, wx: () => wx, demo(o) { Object.assign(sig, o.sig || {}); if (o.wx) wx = { at: now(), ...o.wx }; if (o.obd) { obd = o.obd; obdAt = now() + 1e7; } weather(); slots(); }, dueNow() { if (S.care.odo && Object.keys(CARE).some(k => { const d = due(k); return d !== null && d <= 0; })) say('service', 864e5); } };
 }
