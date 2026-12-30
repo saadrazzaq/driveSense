@@ -5,9 +5,9 @@ final class Signals extends BroadcastReceiver {
     interface Watcher { void signals(String json); }
     static volatile Watcher watcher; private static Signals one; static synchronized Signals get(Context c) { if (one == null) one = new Signals(c.getApplicationContext()); return one; }
     static final String[] NAMES = {"reverse", "lights", "left", "right", "pedal", "doors", "belt", "brake", "eco", "lane", "collision", "park", "neutral", "drive", "doorfl", "doorfr", "doorrl", "doorrr", "boot"};
-    private final Context c; private final Handler main = new Handler(Looper.getMainLooper()); private final Map<String, String> last = new java.util.concurrent.ConcurrentHashMap<String, String>(); private final Set<String> came = new HashSet<String>(); private final Map<String, String> rules = new HashMap<String, String>(); private final Map<String, Boolean> on = new LinkedHashMap<String, Boolean>();
-    private Learner learner; private String learning; private boolean scanned;
-    private Signals(Context c) { this.c = c; SharedPreferences p = Prefs.of(c); for (String n : NAMES) { String r = p.getString("rule_" + n, null); if (r != null) rules.put(n, r); } Set<String> known = new HashSet<String>(p.getStringSet("actions", new HashSet<String>())); known.add("android.backcar.action.STARTED"); known.add("android.backcar.action.FINISH"); listen(known); main.post(look); }
+    private final Context c; private final Handler main = new Handler(Looper.getMainLooper()); private final Map<String, String> last = new java.util.concurrent.ConcurrentHashMap<String, String>(); private final Map<String, String> rules = new HashMap<String, String>(); private final Map<String, Boolean> on = new LinkedHashMap<String, Boolean>();
+    private volatile Match match; private volatile String learning = ""; private List<Match.Found> found; private int pick; private Result result; private boolean scanned; private final Set<String> blinks = new HashSet<String>();
+    private Signals(Context c) { this.c = c; SharedPreferences p = Prefs.of(c); for (String n : NAMES) { String r = p.getString("rule_" + n, null); if (r != null) { rules.put(n, r); if (p.getBoolean("blink_" + n, false)) blinks.add(n); } } Set<String> known = new HashSet<String>(p.getStringSet("actions", new HashSet<String>())); known.add("android.backcar.action.STARTED"); known.add("android.backcar.action.FINISH"); listen(known); main.post(look); }
     private void listen(Set<String> a) { IntentFilter f = new IntentFilter(); for (String s : a) f.addAction(s); try { c.registerReceiver(this, f); } catch (RuntimeException e) { Logs.event(c, "signals", e.toString()); } }
     // ---- names of messages, read from the maker's own apps
     private static final Pattern WORD = Pattern.compile("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+){2,8}"), CAR = Pattern.compile("(?i)back_?car|revers|rear|gear|door|light|lamp|illum|brake|belt|canbus|mcu|carinfo|car_?state|acc_?o|vehicle|adas|eco|ir_?key|steer|wheel|swc|key_?(down|event|code|press)");
@@ -18,7 +18,7 @@ final class Signals extends BroadcastReceiver {
         Prefs.of(c).edit().putStringSet("actions", out).apply(); Logs.event(c, "signals", "message names found: " + out.size()); main.post(new Runnable() { public void run() { if (!out.isEmpty()) listen(out); } });
     }
     @Override public void onReceive(Context x, Intent i) {
-        String a = String.valueOf(i.getAction()); came.add(a); StringBuilder b = new StringBuilder(a); Bundle e = i.getExtras(); if (e != null) try { for (String k : e.keySet()) { Object v = e.get(k); String s = v instanceof byte[] ? Arrays.toString((byte[]) v) : v instanceof int[] ? Arrays.toString((int[]) v) : String.valueOf(v); last.put("b:" + a + ":" + k, s); if (b.length() < 400) b.append(' ').append(k).append('=').append(s); } } catch (RuntimeException z) { /* cannot be read */ }
+        String a = String.valueOf(i.getAction()); Match mt = match; if (mt != null) mt.message(SystemClock.elapsedRealtime(), a); StringBuilder b = new StringBuilder(a); Bundle e = i.getExtras(); if (e != null) try { for (String k : e.keySet()) { Object v = e.get(k); String s = v instanceof byte[] ? Arrays.toString((byte[]) v) : v instanceof int[] ? Arrays.toString((int[]) v) : String.valueOf(v); last.put("b:" + a + ":" + k, s); if (b.length() < 400) b.append(' ').append(k).append('=').append(s); } } catch (RuntimeException z) { /* cannot be read */ }
         Logs.event(c, "car_message", b.toString()); wheel(a, e);
         for (Map.Entry<String, String> r : rules.entrySet()) { String[] p = r.getValue().split("\\|", -1); if (p[0].equals("a") && p.length == 3) { if (p[1].equals(a)) set(r.getKey(), true); else if (p[2].equals(a)) set(r.getKey(), false); } } check();
     }
@@ -30,28 +30,42 @@ final class Signals extends BroadcastReceiver {
     }
     void findKeys() { new Thread("keys") { @Override public void run() { scan(); } }.start(); }
     private static String prop(String k) { try { return (String) Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, k); } catch (Exception e) { return null; } }
-    private String value(String k) { if (k.startsWith("p:")) return prop(k.substring(2)); if (k.startsWith("s:")) try { return Settings.System.getString(c.getContentResolver(), k.substring(2)); } catch (RuntimeException e) { return null; } return last.get(k); }
+    private String value(String key) { String k = Match.whole(key), v; if (k.startsWith("p:")) v = prop(k.substring(2)); else if (k.startsWith("s:")) try { v = Settings.System.getString(c.getContentResolver(), k.substring(2)); } catch (RuntimeException e) { return null; } else if (k.startsWith("g:")) try { v = Settings.Global.getString(c.getContentResolver(), k.substring(2)); } catch (RuntimeException e) { return null; } else if (k.startsWith("f:")) v = file(k.substring(2)); else if (k.equals("n:night")) v = night(); else v = last.get(k); return Match.part(key, v); }
+    private String night() { return String.valueOf(c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK); }
+    private static String file(String p) { try { BufferedReader r = new BufferedReader(new FileReader(p)); try { String s = r.readLine(); return s == null ? "" : s.trim(); } finally { r.close(); } } catch (IOException e) { return null; } }
     private void check() { for (Map.Entry<String, String> r : rules.entrySet()) { String[] p = r.getValue().split("\\|", -1); if (p[0].equals("v") && p.length == 3) { String v = value(p[1]); if (v != null) set(r.getKey(), v.equals(p[2])); } } }
-    private final Runnable look = new Runnable() { public void run() { boolean poll = false; for (String r : rules.values()) if (r.startsWith("v|p:") || r.startsWith("v|s:")) poll = true; if (poll) check(); main.postDelayed(this, poll ? 300 : 3000); } };
+    private final Runnable look = new Runnable() { public void run() { int wait = 3000; for (Map.Entry<String, String> r : rules.entrySet()) if (r.getValue().matches("(?s)v\\|[psgfn]:.*")) wait = Math.min(wait, r.getKey().matches("left|right|pedal") ? 110 : 300); if (wait < 3000) check(); main.postDelayed(this, wait); } };
     private void set(String n, boolean v) { Boolean o = on.put(n, v); if (o == null || o != v) { Logs.event(c, "signal", n + "=" + v); tell(); } }
     boolean door() { for (String n : new String[]{"doors", "doorfl", "doorfr", "doorrl", "doorrr", "boot"}) if (is(n)) return true; return false; }
     boolean is(String n) { Boolean b = on.get(n); return b != null && b; }
-    String json() { try { JSONObject o = new JSONObject(), k = new JSONObject(); for (String n : NAMES) { k.put(n, rules.containsKey(n)); if (rules.containsKey(n)) o.put(n, is(n)); } return new JSONObject().put("on", o).put("known", k).toString(); } catch (JSONException e) { return "{}"; } }
+    String json() { try { JSONObject o = new JSONObject(), k = new JSONObject(); for (String n : NAMES) { k.put(n, rules.containsKey(n)); if (rules.containsKey(n)) o.put(n, is(n)); } JSONObject bl = new JSONObject(); for (String n : blinks) bl.put(n, true); return new JSONObject().put("on", o).put("known", k).put("blinks", bl).toString(); } catch (JSONException e) { return "{}"; } }
     private void tell() { Watcher w = watcher; if (w != null) w.signals(json()); }
-    // ---- teaching
-    /** Looks several times, because an indicator is off for half of the time. */
-    private Map<String, Set<String>> some() { Map<String, Set<String>> m = new HashMap<String, Set<String>>(); for (int i = 0; i < 6; i++) { for (Map.Entry<String, String> e : all().entrySet()) { Set<String> s = m.get(e.getKey()); if (s == null) m.put(e.getKey(), s = new HashSet<String>()); s.add(e.getValue()); } SystemClock.sleep(190); } return m; }
+    // ---- matching a lamp with the car, live
+    private static final String[] PLACES = {"/sys/class/backlight/*/brightness", "/sys/class/leds/*/brightness", "/sys/class/switch/*/state", "/sys/class/gpio/*/value"}; private List<String> files;
     private Map<String, String> all() {
-        Map<String, String> m = new HashMap<String, String>(last);
-        try { java.lang.Process p = Runtime.getRuntime().exec("getprop"); BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream())); String s; while ((s = r.readLine()) != null) { Matcher x = Pattern.compile("^\\[(.+?)\\]: \\[(.*)\\]$").matcher(s); if (x.find()) m.put("p:" + x.group(1), x.group(2)); } r.close(); p.destroy(); } catch (IOException e) { /* not allowed here */ }
-        try { Cursor q = c.getContentResolver().query(Settings.System.CONTENT_URI, new String[]{"name", "value"}, null, null, null); if (q != null) { while (q.moveToNext()) m.put("s:" + q.getString(0), String.valueOf(q.getString(1))); q.close(); } } catch (RuntimeException e) { /* not allowed here */ }
+        Map<String, String> m = new HashMap<String, String>(last); m.put("n:night", night());
+        try { java.lang.Process p = Runtime.getRuntime().exec("getprop"); BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream())); String s; while ((s = r.readLine()) != null) { Matcher x = PROP.matcher(s); if (x.find()) m.put("p:" + x.group(1), x.group(2)); } r.close(); p.destroy(); } catch (IOException e) { /* not allowed here */ }
+        android.net.Uri[] u = {Settings.System.CONTENT_URI, Settings.Global.CONTENT_URI}; for (int i = 0; i < 2; i++) try { Cursor q = c.getContentResolver().query(u[i], new String[]{"name", "value"}, null, null, null); if (q != null) { while (q.moveToNext()) m.put((i == 0 ? "s:" : "g:") + q.getString(0), String.valueOf(q.getString(1))); q.close(); } } catch (RuntimeException e) { /* not allowed here */ }
+        if (files == null) { List<String> f = new ArrayList<String>(); for (String p : PLACES) { int i = p.indexOf('*'); File[] d = new File(p.substring(0, i)).listFiles(); if (d != null) for (File x : d) { String n = x.getPath() + p.substring(i + 1); if (f.size() < 60 && file(n) != null) f.add(n); } } files = f; } for (String f : files) { String v = file(f); if (v != null) m.put("f:" + f, v); }
         return m;
     }
-    interface Result { void learned(String name, int step, String state); }
-    /** Call once with start, then once after each switch: off, on, off, on. */
-    void teach(final String name, final boolean start, final Result r) { new Thread("teach") { @Override public void run() {
-        if (start) { scan(); main.post(new Runnable() { public void run() { learner = new Learner(); learning = name; came.clear(); r.learned(name, 0, "go"); } }); return; }
-        final Map<String, Set<String>> v = some(); main.post(new Runnable() { public void run() { if (learner == null || !name.equals(learning)) return; boolean end = learner.step(v, came); came.clear(); if (!end) { r.learned(name, 1, "next"); return; } String rule = learner.rule(); learner = null; learning = null; Logs.event(c, "signals", "taught " + name + ": " + rule); if (rule != null) { rules.put(name, rule); Prefs.of(c).edit().putString("rule_" + name, rule).apply(); set(name, true); check(); } r.learned(name, 2, rule == null ? "none" : "ok"); tell(); } });
-    } }.start(); }
-    void forget(String n) { rules.remove(n); on.remove(n); Prefs.of(c).edit().remove("rule_" + n).apply(); tell(); }
+    private static final Pattern PROP = Pattern.compile("^\\[(.+?)\\]: \\[(.*)\\]$");
+    interface Result { void say(String json); }
+    private void say(JSONObject o) { Result r = result; if (r != null) r.say(o.toString()); }
+    private void say(String s) { try { say(new JSONObject().put("s", s).put("n", learning)); } catch (JSONException e) { /* plain text */ } }
+    /** what: start, on, off, end, next, quit. Always on the main thread. */
+    void calib(final String name, String what, Result r) {
+        if (what.equals("start")) { result = r; learning = name; found = null; match = null; final Match m = new Match(); new Thread("match") { @Override public void run() { scan(); m.look(SystemClock.elapsedRealtime(), all()); match = m; say("go"); long t0 = SystemClock.elapsedRealtime(), told = 0; int total = 0; List<String> fresh = new ArrayList<String>();
+            while (match == m && SystemClock.elapsedRealtime() - t0 < 300000) { long t = SystemClock.elapsedRealtime(); List<String> n = m.look(t, all()); total += n.size(); fresh.addAll(n); if (t - told > 400 && !fresh.isEmpty()) { told = t; try { JSONArray a = new JSONArray(); for (String k : fresh.subList(Math.max(0, fresh.size() - 3), fresh.size())) a.put(k.substring(2)); say(new JSONObject().put("s", "live").put("n", learning).put("total", total).put("names", a)); } catch (JSONException e) { /* plain text */ } fresh.clear(); } SystemClock.sleep(Math.max(20, 140 - (SystemClock.elapsedRealtime() - t))); } } }.start(); return; }
+        Match m = match; if (what.equals("quit")) { match = null; result = null; learning = ""; found = null; return; } if (!name.equals(learning)) return;
+        if (what.equals("on") || what.equals("off")) { if (m != null) m.mark(SystemClock.elapsedRealtime(), what.equals("on")); return; }
+        if (what.equals("end") && m != null) { match = null; found = m.find(); pick = 0; Logs.event(c, "signals", "matching " + name + ": " + found.size() + " fit"); use(name); return; } if (what.equals("next") && found != null) { pick++; use(name); }
+    }
+    private void use(String name) {
+        SharedPreferences.Editor e = Prefs.of(c).edit(); if (pick >= found.size()) { rules.remove(name); blinks.remove(name); on.remove(name); e.remove("rule_" + name).remove("blink_" + name).apply(); say("none"); tell(); return; }
+        Match.Found f = found.get(pick); rules.put(name, f.rule); if (f.blinks) blinks.add(name); else blinks.remove(name); on.put(name, false); e.putString("rule_" + name, f.rule).putBoolean("blink_" + name, f.blinks).apply(); Logs.event(c, "signals", name + " = " + f.rule); check(); main.removeCallbacks(look); main.post(look); tell();
+        try { say(new JSONObject().put("s", "ok").put("n", name).put("i", pick + 1).put("of", found.size()).put("blinks", f.blinks).put("delay", f.delay).put("key", f.key.substring(Math.min(2, f.key.length())))); } catch (JSONException x) { /* plain text */ }
+    }
+    void swap(String x, String y) { String a = rules.get(x), b = rules.get(y); boolean p = blinks.contains(x), q = blinks.contains(y); if (a == null || b == null) return; rules.put(x, b); rules.put(y, a); if (q) blinks.add(x); else blinks.remove(x); if (p) blinks.add(y); else blinks.remove(y); on.put(x, false); on.put(y, false); Prefs.of(c).edit().putString("rule_" + x, b).putString("rule_" + y, a).putBoolean("blink_" + x, q).putBoolean("blink_" + y, p).apply(); check(); tell(); }
+    void forget(String n) { rules.remove(n); blinks.remove(n); on.remove(n); Prefs.of(c).edit().remove("rule_" + n).remove("blink_" + n).apply(); tell(); }
 }

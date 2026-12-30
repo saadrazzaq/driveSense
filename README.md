@@ -61,8 +61,8 @@ The **Real Map** theme draws the OpenStreetMap roads around the car, with street
 Roads, limits, speed cameras, bumps, crossings and U-turns come from OpenStreetMap through the Overpass servers. Every part you drive through is kept on the panel and works later without internet. "Save this area" keeps about 15 x 15 km. Many roads in Pakistan have no limit on the map; then your own limit counts.
 
 ## Car signals, camera and OBD2
-- **Car signals:** `Signals.java` listens to messages, properties and settings of the panel. `Learner.java` finds the one that follows a switch (off, on, off, on). Nothing is shown that was not taught.
-- **Lights:** the car on the screen has working headlights, brake lights, indicators and a reverse light. They follow the signals you teach. Until then the brake light follows the GPS speed, the headlights follow the theme and the time of day, and the indicators stay off.
+- **Car signals:** `Signals.java` listens to messages, properties and settings of the panel. `Match.java` finds the one that follows a lamp while you switch it, down to a single bit, and you confirm it on a live lamp. `Motion.java` feels braking with the motion sensor of the panel, if there is one.
+- **Lights:** the car on the screen has working headlights, brake lights, indicators and a reverse light. They follow the signals you match in Settings, Match lights with the car. Until then the brake light follows the motion sensor or the GPS speed, the headlights follow the theme and the time of day, and the indicators stay off.
 - **Rear camera:** off until you choose a camera. It closes itself when there is no picture, so the panel's own reverse view can use it.
 - **OBD2:** `Obd.java` sends only the reading questions listed in `ObdData.java`.
 

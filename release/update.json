@@ -1,11 +1,12 @@
 {
- "code": 21,
- "name": "2.7",
+ "code": 22,
+ "name": "2.8",
  "notes": [
-  "Real Map: the car no longer jumps or turns round when you change to another road",
-  "Real Map looks real: asphalt, pavements, houses, shops, trees and street lights, by day and night",
-  "Houses and trees are drawn, the roads and their names are the real ones"
+  "Match lights with the car: headlights, brake and indicators, live, in Settings",
+  "The brake light uses the motion sensor of the panel, if it has one",
+  "Streets and views: houses and trees or roads only, and Google satellite, Street View and 3D at your place",
+  "Real Map: steady position and realistic streets"
  ],
- "raize": "6386007a0745082fc696005be3f9eec7efbb5e27fdd45dfa0f8d179bf35635fb",
- "cars": "52969d92d1f004783e116ebede95919c5ad8ab5f29e03c69f94889bcd3db5452"
+ "raize": "b1896a2641cb2fc76a4a3adf4d8d48fe770ccf515be5b1e024ab7f79523051d4",
+ "cars": "651c72e61b01b29925839b47adc70bc589b47d196fc91d80fa25b0b767734fe3"
 }
