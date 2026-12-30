@@ -4,6 +4,8 @@ by Muhammad Saad Razzaq
 A car home screen for Android panels, with a real wine-red Raize (or a 3D model), GPS speed, speed alerts, prayer times, a music player for panel and USB songs, and trip logs.
 Android 5.0 and newer.
 
+**Live demo:** https://saadrazzaq.github.io/driveSense/
+
 ![DriveSense](docs/preview.png)
 
 **Install:** open [release/DriveSense.apk](release/DriveSense.apk) on the car panel.
@@ -30,6 +32,7 @@ Roads, limits, speed cameras, bumps, crossings and U-turns come from OpenStreetM
 
 ## Car signals, camera and OBD2
 - **Car signals:** `Signals.java` listens to messages, properties and settings of the panel. `Learner.java` finds the one that follows a switch (off, on, off, on). Nothing is shown that was not taught.
+- **Lights:** the car on the screen has working headlights, brake lights, indicators and a reverse light. They follow the signals you teach. Until then the brake light follows the GPS speed, the headlights follow the theme and the time of day, and the indicators stay off.
 - **Rear camera:** off until you choose a camera. It closes itself when there is no picture, so the panel's own reverse view can use it.
 - **OBD2:** `Obd.java` sends only the reading questions listed in `ObdData.java`.
 
@@ -50,4 +53,6 @@ Change the paint: `0x70091c` in `car.js`. Change the name: `DriveSense` in `Andr
 Map data © OpenStreetMap contributors (ODbL). Uses three.js (MIT), qrcode-generator (MIT) and Figtree (OFL). Weather by Open-Meteo.com (CC BY 4.0).
 
 ## Live demo page
-`cd web && node build-demo.cjs` writes a public page to `demo/`. It contains the 3D car only, not the photos of the real car. Publish the content of `demo/` with GitHub Pages from a public repository.
+https://saadrazzaq.github.io/driveSense/
+
+`cd web && node build-demo.cjs` writes the page to `demo/`. The branch `gh-pages` holds its content.

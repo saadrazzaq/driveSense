@@ -4,7 +4,7 @@ import android.content.*; import android.content.pm.*; import android.database.C
 final class Signals extends BroadcastReceiver {
     interface Watcher { void signals(String json); }
     static volatile Watcher watcher; private static Signals one; static synchronized Signals get(Context c) { if (one == null) one = new Signals(c.getApplicationContext()); return one; }
-    static final String[] NAMES = {"reverse", "lights", "doors", "belt", "brake", "eco", "lane", "collision"};
+    static final String[] NAMES = {"reverse", "lights", "left", "right", "pedal", "doors", "belt", "brake", "eco", "lane", "collision"};
     private final Context c; private final Handler main = new Handler(Looper.getMainLooper()); private final Map<String, String> last = new java.util.concurrent.ConcurrentHashMap<String, String>(); private final Set<String> came = new HashSet<String>(); private final Map<String, String> rules = new HashMap<String, String>(); private final Map<String, Boolean> on = new LinkedHashMap<String, Boolean>();
     private Learner learner; private String learning; private boolean scanned;
     private Signals(Context c) { this.c = c; SharedPreferences p = Prefs.of(c); for (String n : NAMES) { String r = p.getString("rule_" + n, null); if (r != null) rules.put(n, r); } Set<String> known = new HashSet<String>(p.getStringSet("actions", new HashSet<String>())); known.add("android.backcar.action.STARTED"); known.add("android.backcar.action.FINISH"); listen(known); main.post(look); }
@@ -31,6 +31,8 @@ final class Signals extends BroadcastReceiver {
     String json() { try { JSONObject o = new JSONObject(), k = new JSONObject(); for (String n : NAMES) { k.put(n, rules.containsKey(n)); if (rules.containsKey(n)) o.put(n, is(n)); } return new JSONObject().put("on", o).put("known", k).toString(); } catch (JSONException e) { return "{}"; } }
     private void tell() { Watcher w = watcher; if (w != null) w.signals(json()); }
     // ---- teaching
+    /** Looks several times, because an indicator is off for half of the time. */
+    private Map<String, Set<String>> some() { Map<String, Set<String>> m = new HashMap<String, Set<String>>(); for (int i = 0; i < 6; i++) { for (Map.Entry<String, String> e : all().entrySet()) { Set<String> s = m.get(e.getKey()); if (s == null) m.put(e.getKey(), s = new HashSet<String>()); s.add(e.getValue()); } SystemClock.sleep(190); } return m; }
     private Map<String, String> all() {
         Map<String, String> m = new HashMap<String, String>(last);
         try { java.lang.Process p = Runtime.getRuntime().exec("getprop"); BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream())); String s; while ((s = r.readLine()) != null) { Matcher x = Pattern.compile("^\\[(.+?)\\]: \\[(.*)\\]$").matcher(s); if (x.find()) m.put("p:" + x.group(1), x.group(2)); } r.close(); p.destroy(); } catch (IOException e) { /* not allowed here */ }
@@ -41,7 +43,7 @@ final class Signals extends BroadcastReceiver {
     /** Call once with start, then once after each switch: off, on, off, on. */
     void teach(final String name, final boolean start, final Result r) { new Thread("teach") { @Override public void run() {
         if (start) { scan(); main.post(new Runnable() { public void run() { learner = new Learner(); learning = name; came.clear(); r.learned(name, 0, "go"); } }); return; }
-        final Map<String, String> v = all(); main.post(new Runnable() { public void run() { if (learner == null || !name.equals(learning)) return; v.putAll(last); boolean end = learner.step(v, came); came.clear(); if (!end) { r.learned(name, 1, "next"); return; } String rule = learner.rule(); learner = null; learning = null; Logs.event(c, "signals", "taught " + name + ": " + rule); if (rule != null) { rules.put(name, rule); Prefs.of(c).edit().putString("rule_" + name, rule).apply(); set(name, true); check(); } r.learned(name, 2, rule == null ? "none" : "ok"); tell(); } });
+        final Map<String, Set<String>> v = some(); main.post(new Runnable() { public void run() { if (learner == null || !name.equals(learning)) return; boolean end = learner.step(v, came); came.clear(); if (!end) { r.learned(name, 1, "next"); return; } String rule = learner.rule(); learner = null; learning = null; Logs.event(c, "signals", "taught " + name + ": " + rule); if (rule != null) { rules.put(name, rule); Prefs.of(c).edit().putString("rule_" + name, rule).apply(); set(name, true); check(); } r.learned(name, 2, rule == null ? "none" : "ok"); tell(); } });
     } }.start(); }
     void forget(String n) { rules.remove(n); on.remove(n); Prefs.of(c).edit().remove("rule_" + n).apply(); tell(); }
 }
