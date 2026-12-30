@@ -52,6 +52,8 @@ When a drive starts, the travel dua (Quran 43:13-14) is offered for one minute. 
 ## Live road
 A parked car whose GPS drifts is held at one place and shows 0 (`Still.java`): it counts as moving after a clear speed, or after it has left the place by more than the signal can be wrong. With an OBD2 adapter the car's own speed decides.
 
+**Updates:** the app looks at `release/update.json` every six hours when there is internet, loads a newer APK, compares its SHA-256 and shows it while parked. Android then asks for one tap on Install, and refuses files with another signature. Settings, App update.
+
 **Offline map:** the app asks once, while parked, and saves the roads of your city or area from OpenStreetMap in the background. It goes on after the car was switched off and renews itself every month (Settings, Offline map).
 
 The **Real Map** theme draws the OpenStreetMap roads around the car, with street names, and follows your position and direction. City, Open Road and Clear Road are drawings that follow the bends of the real road. On the road you always see the car from behind and its tyres roll with your speed. In Studio, Liquid, Carbon and Pearl the car is parked.

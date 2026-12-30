@@ -23,7 +23,11 @@ const FREE = {
   ciaz: ['Jason Lawrence', 'CC BY 2.0', 'Suzuki Ciaz (53580686114).jpg'], cross: [TK, 'CC0', 'Toyota COROLLA CROSS GR SPORT (6AA-MXGH15-RHXRB).jpg']
 };
 // cars/list.js says which pictures this build has, and which of them its owner added himself (those stay out of the public build).
-const L = globalThis.HAVE || Object.keys(FREE), MINE = globalThis.OWNPICS || [];
-export const PICS = {}; for (const id of L) PICS[id] = MINE.includes(id) || !FREE[id] ? ['Own picture', '', 'Added by the owner of this app'] : FREE[id];
+// Pictures that an earlier version of the owner had are kept on the panel, so that an update from the project page does not take them away.
+const A = globalThis.App, MINE = (globalThis.OWNPICS || []).filter(Boolean), KEPT = (() => { try { return globalThis.HAVE && A && A.keptCars ? JSON.parse(A.keptCars() || '[]') : []; } catch (e) { return []; } })().filter(id => !MINE.includes(id)), L = [...new Set([...(globalThis.HAVE || Object.keys(FREE)), ...KEPT])];
+if (MINE.length && A && A.keepCars) try { A.keepCars(MINE.join(' ')); } catch (e) { /* the demo */ }
+/** Where the picture of a car is. */
+export const picFile = id => (KEPT.includes(id) ? A.keptDir() : 'cars/') + id + '.js';
+export const PICS = {}; for (const id of L) PICS[id] = MINE.includes(id) || KEPT.includes(id) || !FREE[id] ? ['Own picture', '', 'Added by the owner of this app'] : FREE[id];
 /** Only cars with a real photo are offered, and the plain shapes for a car that is not in the list. */
 export const offered = () => MAKERS.map(m => [m[0], m[1].filter(x => PICS[x.id] || /^x-/.test(x.id))]).filter(m => m[1].length);

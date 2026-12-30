@@ -4,6 +4,6 @@ import android.content.*;
 public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         String a = String.valueOf(i.getAction()); if (!a.startsWith("android.intent.action.") && !Wake.keyOn(a)) return;
-        Logs.event(c, "boot", a); DriveService.start(c); if (!a.endsWith("MY_PACKAGE_REPLACED")) Starter.open(c, a);
+        Logs.event(c, "boot", a); DriveService.start(c); if (!a.endsWith("MY_PACKAGE_REPLACED") || Updater.cameFromHere(c)) Starter.open(c, a);
     }
 }

@@ -1,0 +1,13 @@
+{
+ "code": 20,
+ "name": "2.6",
+ "notes": [
+  "DriveSense now looks for new versions by itself. You only press Install",
+  "A parked car shows 0 km/h and stays in its place",
+  "Drag the bar under the song to move forward or back",
+  "Offline map: save your city once, it renews itself every month",
+  "Bismillah and the speed limit sign no longer touch"
+ ],
+ "raize": "1e203ab98de9ba1e535bee1b5b60cb89f78fecafccf52eedc93a4565500814fe",
+ "cars": "8db9c3fd4c01cb2afafa4fb5809e6ce345b72b2fa5d79c6018e7edd90dacdc66"
+}

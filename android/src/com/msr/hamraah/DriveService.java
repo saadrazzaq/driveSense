@@ -65,7 +65,7 @@ public class DriveService extends Service implements LocationListener {
         Logs.event(DriveService.this, "health", "free_ram_mb=" + m.free + " app_mb=" + ((r.totalMemory() - r.freeMemory()) >> 20) + " cpu_c=" + heat() + " last_gps_s=" + (lastFix == 0 ? -1 : (now - lastFix) / 1000));
         if (trip.on && now - trip.lastMove > Trip.END_MS) { trip.on = false; finish("parked"); }
         if (listening && now - Math.max(lastFix, asked) > 180000) { try { gps.removeUpdates(DriveService.this); } catch (RuntimeException e) { /* ask again below */ } listening = false; } listen();
-        if (Prefs.num(DriveService.this, "sDua", 1) != 0) Dua.fetch(DriveService.this, null); if (now - lastFix > 20000) remind(0); main.postDelayed(this, 60000);
+        if (Prefs.num(DriveService.this, "sDua", 1) != 0) Dua.fetch(DriveService.this, null); Updater.tick(DriveService.this); if (now - lastFix > 20000) remind(0); main.postDelayed(this, 60000);
     } };
     private static String heat() { for (int i = 0; i < 3; i++) try { BufferedReader r = new BufferedReader(new FileReader("/sys/class/thermal/thermal_zone" + i + "/temp")); try { double t = Double.parseDouble(r.readLine().trim()); if (t > 1000) t /= 1000; if (t > 5 && t < 130) return String.valueOf(Math.round(t)); } finally { r.close(); } } catch (Exception e) { /* many panels hide it */ } return "?"; }
     private void chime() {

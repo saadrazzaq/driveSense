@@ -113,6 +113,12 @@ public class MainActivity extends Activity implements DriveService.Watcher, Play
         @JavascriptInterface public void askPermissions() { main.post(new Runnable() { public void run() { again = true; permissions(); } }); }
         @JavascriptInterface public void gpsSettings() { settings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, "Turn on Location in the settings of your panel."); }
         @JavascriptInterface public void tone() { DriveService.testTone = true; DriveService.start(MainActivity.this); }
+        @JavascriptInterface public String update() { return Updater.json(MainActivity.this); }
+        @JavascriptInterface public void updateCheck() { Updater.check(MainActivity.this); }
+        @JavascriptInterface public String updateInstall() { if (!Updater.apk(MainActivity.this).exists()) return "none"; try { if (!Updater.allowed(MainActivity.this)) { startActivity(Updater.allow(MainActivity.this)); return "allow"; } Updater.install(MainActivity.this); return "ok"; } catch (RuntimeException e) { Logs.event(MainActivity.this, "update", "not opened: " + e); return "none"; } }
+        @JavascriptInterface public String keptCars() { return Updater.keptList(MainActivity.this); }
+        @JavascriptInterface public String keptDir() { return Uri.fromFile(Updater.kept(MainActivity.this)).toString() + "/"; }
+        @JavascriptInterface public void keepCars(String ids) { Updater.keep(MainActivity.this, ids); }
         @JavascriptInterface public String version() { return Logs.version(MainActivity.this); }
         @JavascriptInterface public void log(String k, String t) { Logs.event(MainActivity.this, k, t == null ? "" : t.length() > 1500 ? t.substring(0, 1500) : t); }
         @JavascriptInterface public String trips() { return Logs.trips(MainActivity.this); }

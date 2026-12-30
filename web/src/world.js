@@ -1,7 +1,7 @@
 // The scenes: night city, dusk road, clear road and studio. Everything is drawn from code.
 import * as T from 'three';
 import { makeCar } from './car.js';
-import { model, colour, PICS } from './models.js';
+import { model, colour, PICS, picFile } from './models.js';
 import { Live } from './live.js';
 import { Signs } from './signs.js';
 import { Fx, graded, NOISE_GL, ENV_GL, GRADE_GL } from './fx.js';
@@ -239,7 +239,7 @@ void main(){vec4 m=texture2D(msk,v);if(m.r<.01)discard;vec3 a=texture2D(col,vec2
     window.CARPIC = (n, col, msk, M) => { if (n !== this.wantId || this.shots.back) return; let left = 2; const tex = src => { const t = new T.Texture(), i = new Image(); t.generateMipmaps = false; t.minFilter = T.LinearFilter; i.onload = () => { t.image = i; t.needsUpdate = true; if (!--left && this.shots.back === shot0) { shot0.ok = 1; if (this.mode) this.look(this.mode); if (this.onphoto) this.onphoto(); } }; i.src = src; return t; }, U = this.u;
       const u = { col: { value: tex(col) }, msk: { value: tex(msk) }, tint: { value: new T.Vector3(1, 1, 1) }, paint: { value: new T.Vector3() }, tyX: { value: new T.Vector4(M.ty[0], M.ty[1], M.ty[2], M.ty[3]) }, tyY: { value: new T.Vector3(M.ty[4], M.ty[5], M.ty[6] * M.ppm / M.back.sh) }, rad: { value: M.ty[6] }, orig: { value: 0 }, third: { value: 1 - (M.glow[2][1] - M.back.sy) / M.back.sh - .035 }, rf: { value: 0 }, lampK: U.lampU, tl: U.tl, tr: U.tr, brake: U.brake, spin: { value: 0 }, sweep: { value: 0 }, uScroll: U.uScroll, pm: { value: homog(M.plate) }, pt: this.pt, pk: this.pk, roll: { value: 0 }, fast: { value: 0 }, gLift: U.gLift, gGain: U.gGain, gSC: U.gSC };
       const q = new T.Mesh(this.flatG || (this.flatG = new T.PlaneGeometry(1, 1)), new T.ShaderMaterial({ uniforms: u, transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: shot(PAINTED) })); q.frustumCulled = false; q.visible = false; this.top.add(q); const shot0 = this.shots.back = { q, u, c: M.back, high: M.high, id, M }; this.tone(); };
-    const s = document.createElement('script'); s.src = 'cars/' + id + '.js'; s.onload = () => s.remove(); s.onerror = () => { s.remove(); delete PICS[id]; if (this.onmissing) this.onmissing(id); }; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = picFile(id); s.onload = () => s.remove(); s.onerror = () => { s.remove(); delete PICS[id]; if (this.onmissing) this.onmissing(id); }; document.head.appendChild(s);
   }
   tone() { const o = this.shots.back; if (!o || !o.M) return; const c = C(this.paint === undefined ? 0xffffff : this.paint); o.u.paint.value.set(c.r, c.g, c.b); o.u.orig.value = this.ownCol ? 1 : 0; }
   // light that spills over the edge of the lamps
