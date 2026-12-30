@@ -103,6 +103,7 @@ const carName = () => { const m = S.mine && model(S.mine.m); return m ? (maker(m
 // ---- choose your car: a list at the side, the car itself turns on the left
 let pickS = null, pickWas = '';
 function garage() {
+  if (!CARS) return;
   shut(); if (X.mapOn()) X.map(false); $('songs').hidden = true; pickS = { m: 'swift', c: 'white', g: 'auto', a: 0, h: 0, ...(S.mine || {}) }; if (!S.mine) fitCar(); pickWas = S.theme; S.theme = 'studio'; if (world) { world.setPhoto(null); world.setReal(true); world.choose(pickS.m, pickS.c); } look(); $('garage').hidden = false; document.body.classList.add('picking'); words(); drawGarage(); side(); spinV = 3;
 }
 const fitCar = () => { const m = model(pickS.m); pickS.g = m.g || 'auto'; pickS.a = m.a || 0; pickS.h = m.h || 0; };
