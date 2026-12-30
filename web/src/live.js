@@ -43,7 +43,7 @@ void main(){vec3 c;float A=1.,aa=.0022*d+.02;if(s.w<.5)c=mix(walkC,lineC,.34);el
   update(r, p, A, w, dt) {
     if (!p) return; const far = this.o ? Math.hypot((p.la * 1e6 - this.o[0]) * this.kx, (p.lo * 1e6 - this.o[1]) * this.ky) : 1e9, k = r.stamp + '/' + r.ways.size; if (far > 280 || k !== this.key) { this.key = k; this.build(r, p.la, p.lo); }
     const q = this.xy(p.la * 1e6, p.lo * 1e6); this.at.value.set(q[0], q[1], Math.cos(p.b * R), Math.sin(p.b * R)); const s = w ? wide(w) / 4 : 0; this.side.value += (s - this.side.value) * Math.min(1, dt * 1.5);
-    if (A !== this.wayKey) { this.wayKey = A; const o = { p: [], a: [], m: [], i: [] }; if (A && w && A.P.length > 1) { const l = A.P.filter(q => q[2] < 340).map(q => this.xy(q[0], q[1])); if (l.length > 1) { const d = Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) || 1; l.unshift([l[0][0] - (l[1][0] - l[0][0]) / d * 45, l[0][1] - (l[1][1] - l[0][1]) / d * 45]); } this.band(o, l, wide(w) / 2, 4); } this.put(this.way, o); }
+    if (A !== this.wayKey) { this.wayKey = A; const o = { p: [], a: [], m: [], i: [] }; if (A && w && A.P.length > 1) { const l = A.P.filter(q => q[2] < 340).map(q => this.xy(q[0], q[1])); if (l.length > 1) { const d = Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) || 1; l.unshift([l[0][0] - (l[1][0] - l[0][0]) / d * 90, l[0][1] - (l[1][1] - l[0][1]) / d * 90]); } this.band(o, l, wide(w) / 2, 4); } this.put(this.way, o); }
   }
   /** Up to five street names that are in view: [name, x, y] in parts of the screen. */
   names(own, cam) {
