@@ -1,6 +1,6 @@
 package com.msr.hamraah;
 import android.Manifest; import android.app.Activity; import android.content.*; import android.content.pm.*; import android.graphics.*; import android.graphics.drawable.Drawable; import android.location.LocationManager; import android.media.*; import android.media.session.*; import android.net.Uri; import android.os.*; import android.provider.Settings; import android.util.Base64; import android.view.*; import android.webkit.*; import java.io.*; import java.util.*; import org.json.*;
-public class MainActivity extends Activity implements DriveService.Watcher, Player.Screen, Signals.Watcher, Obd.Watcher {
+public class MainActivity extends Activity implements DriveService.Watcher, Player.Screen, Signals.Watcher, Obd.Watcher, Dua.Watcher {
     private WebView web; private RearCamera rear; private Voice voice; private boolean testing; private boolean ready, front; private final Handler main = new Handler(Looper.getMainLooper()); private String songSent = "", artOf = "", art = ""; private volatile MediaController player;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -9,16 +9,16 @@ public class MainActivity extends Activity implements DriveService.Watcher, Play
         WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setTextZoom(100); s.setDomStorageEnabled(true); s.setAllowContentAccess(false);
         web.setWebViewClient(new WebViewClient() { @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return true; } });
         web.setWebChromeClient(new WebChromeClient() { @Override public boolean onConsoleMessage(ConsoleMessage m) { if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Logs.event(MainActivity.this, "web", m.message()); return true; } });
-        web.addJavascriptInterface(new Bridge(), "App"); android.widget.FrameLayout f = new android.widget.FrameLayout(this); f.addView(web); rear = new RearCamera(this); f.addView(rear); voice = new Voice(this); setContentView(f); web.loadUrl("file:///android_asset/index.html");
+        web.addJavascriptInterface(new Bridge(), "App"); android.widget.FrameLayout f = new android.widget.FrameLayout(this); f.addView(web); rear = new RearCamera(this); f.addView(rear); voice = Voice.get(this); setContentView(f); web.loadUrl("file:///android_asset/index.html");
         permissions();
     }
     private void permissions() {
         if (Build.VERSION.SDK_INT >= 23) { ArrayList<String> p = new ArrayList<String>(); for (String x : new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}) if (checkSelfPermission(x) != PackageManager.PERMISSION_GRANTED) p.add(x); if (!p.isEmpty()) requestPermissions(p.toArray(new String[0]), 1); }
     }
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { DriveService.start(this); Player.get(this).search(); js("HR.checked()"); boolean asked = p.length > 0; if (asked && c == 1) for (int i = 0; i < r.length; i++) if (r[i] != PackageManager.PERMISSION_GRANTED && Build.VERSION.SDK_INT >= 23 && !shouldShowRequestPermissionRationale(p[i]) && again) { try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (RuntimeException e) { toast("Allow it in Android settings, Apps, DriveSense."); } break; } again = false; for (int i = 0; i < r.length; i++) if (p[i].equals(Manifest.permission.ACCESS_FINE_LOCATION) && r[i] != PackageManager.PERMISSION_GRANTED) toast("Without location, DriveSense cannot show your speed."); }
-    @Override protected void onResume() { super.onResume(); if (web == null) return; js("HR.checked()"); front = true; full(); web.onResume(); DriveService.watcher = this; Player.screen = this; Signals.watcher = this; Obd.watcher = this; DriveService.start(this); main.post(song); }
-    @Override protected void onPause() { if (web == null) { super.onPause(); return; } front = false; DriveService.watcher = null; Player.screen = null; Signals.watcher = null; Obd.watcher = null; rear.hide("app left"); Player.get(this).remember(); main.removeCallbacks(song); web.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { if (web == null) { super.onDestroy(); return; } main.removeCallbacksAndMessages(null); voice.close(); web.destroy(); super.onDestroy(); }
+    @Override protected void onResume() { super.onResume(); if (web == null) return; js("HR.checked()"); front = true; full(); web.onResume(); DriveService.watcher = this; Player.screen = this; Signals.watcher = this; Obd.watcher = this; Dua.watcher = this; DriveService.start(this); main.post(song); }
+    @Override protected void onPause() { if (web == null) { super.onPause(); return; } front = false; DriveService.watcher = null; Player.screen = null; Signals.watcher = null; Obd.watcher = null; Dua.watcher = null; rear.hide("app left"); Player.get(this).remember(); main.removeCallbacks(song); web.onPause(); super.onPause(); }
+    @Override protected void onDestroy() { if (web == null) { super.onDestroy(); return; } main.removeCallbacksAndMessages(null); web.destroy(); super.onDestroy(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) full(); }
     private void full() { getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE); }
     @Override public void onBackPressed() { if (web == null) { finish(); return; } if (rear.showing()) { rear.hide("closed by hand"); return; } web.evaluateJavascript("window.HR?HR.back():false", new ValueCallback<String>() { @Override public void onReceiveValue(String v) { if (!"true".equals(v)) moveTaskToBack(true); } }); }
@@ -29,6 +29,7 @@ public class MainActivity extends Activity implements DriveService.Watcher, Play
     @Override public void songs(int n, boolean searching) { js("HR.songs(" + n + "," + searching + ")"); }
     private void show(JSONObject o) throws JSONException { Object pos = o.remove("pos"); String s = o.toString(); long n = SystemClock.elapsedRealtime(); if (ready && (!s.equals(songSent) || n - songTime > 8000)) { songSent = s; songTime = n; js("HR.media(" + o.put("pos", pos) + ")"); } }
     private long songTime; private boolean again;
+    @Override public void dua(String s) { js("HR.dua('" + s + "')"); }
     @Override public void obd(String j) { if (front) js("HR.obd(" + j + ")"); }
     @Override public void signals(final String j) { js("HR.signals(" + j + ")"); main.post(new Runnable() { public void run() { reverse(); } }); }
     /** Opens the camera only when you have switched it on in the settings and reverse is known. */
@@ -80,6 +81,10 @@ public class MainActivity extends Activity implements DriveService.Watcher, Play
         @JavascriptInterface public int cameras() { return RearCamera.count(); }
         @JavascriptInterface public void testCamera(final int id) { main.post(new Runnable() { public void run() { camera(id, "Test of camera " + (id + 1), true); } }); }
         @JavascriptInterface public void say(final String en, final String ur, final String l) { main.post(new Runnable() { public void run() { voice.say(en, ur, l); } }); }
+        @JavascriptInterface public void dua() { Dua.play(MainActivity.this); }
+        @JavascriptInterface public void duaStop() { Dua.stop(MainActivity.this); }
+        @JavascriptInterface public String duaHave() { return Dua.have(MainActivity.this); }
+        @JavascriptInterface public void plan(String j) { Prefs.of(MainActivity.this).edit().putString("plan", j).apply(); DriveService.settingsChanged = true; }
         @JavascriptInterface public void roadLimit(int n) { DriveService.roadLimit = n; DriveService.roadLimitAt = SystemClock.elapsedRealtime(); }
         @JavascriptInterface public void saveRoad(String k, String t) { Logs.saveRoad(MainActivity.this, k, t); }
         @JavascriptInterface public String loadRoad(String k) { return Logs.loadRoad(MainActivity.this, k); }

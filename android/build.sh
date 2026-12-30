@@ -3,7 +3,7 @@
 set -e; cd "$(dirname "$0")"; unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS; J=/usr/lib/jvm/java-17-openjdk-amd64/bin; A=/usr/lib/android-sdk/platforms/android-23/android.jar
 rm -rf out; mkdir -p out/gen out/cls
 aapt package -f -m -J out/gen -M AndroidManifest.xml -S res -I $A
-$J/javac -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath $A -d out/cls $(find src out/gen -name '*.java')
+$J/javac -encoding UTF-8 -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath $A -d out/cls $(find src out/gen -name '*.java')
 /usr/bin/dalvik-exchange --dex --min-sdk-version=21 --output=out/classes.dex out/cls
 aapt package -f -M AndroidManifest.xml -S res -A ../web/www -I $A -F out/raw.apk
 (cd out && aapt add raw.apk classes.dex >/dev/null)

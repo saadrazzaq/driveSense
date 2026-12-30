@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { makeCar } from './car.js';
 import { Live } from './live.js';
+import { Signs } from './signs.js';
 import backC from './car/back-col.jpg';
 import backM from './car/back-mask.png';
 import CAMS from './car/cams.json';
@@ -47,7 +48,7 @@ export class World {
     this.cam = new T.PerspectiveCamera(45, 1.7, .2, 600); this.scene = new T.Scene(); this.back = new T.Scene(); this.o = new T.Camera();
     this.car = null; this.texSize = texSize;
     this.photo = null; this.dist = 0; this.yaw = 0; this.bendT = 0; this.mode = '';
-    this.sky(); this.ground(); this.city(); this.trees(); this.studio(); this.shadow(); this.real = false; this.shot = 'back'; this.shots = {}; this.lights = { head: 0, left: 0, right: 0, rev: 0 }; this.photos(); this.live = new Live(this); this.rain = 0; this.fog = 0; this.panel = 0; this.halo(); this.weather();
+    this.sky(); this.ground(); this.city(); this.trees(); this.studio(); this.shadow(); this.real = false; this.shot = 'back'; this.shots = {}; this.lights = { head: 0, left: 0, right: 0, rev: 0 }; this.photos(); this.live = new Live(this); this.lift = 0; this.high = false; this.rain = 0; this.fog = 0; this.panel = 0; this.halo(); this.weather();
   }
   mat(v, f, o = {}) { return new T.ShaderMaterial({ uniforms: o.own ? { ...this.u, ...o.own } : this.u, vertexShader: v, fragmentShader: 'precision highp float;' + f, transparent: !!o.t, depthWrite: !o.t, depthTest: !o.nd, blending: o.add ? T.AdditiveBlending : T.NormalBlending, side: o.side || T.FrontSide }); }
   sky() {
@@ -201,9 +202,12 @@ float lay(vec2 q,float s,float f){q.x+=q.y*(.10+v*.05)*sign(q.x+.001);q*=vec2(s,
 void main(){vec2 q=vec2(p.x*a,p.y);float c=lay(q,17.,4.2)*.55+lay(q+3.1,27.,5.4)*.38+lay(q+8.7,42.,6.6)*.24;gl_FragColor=vec4(mix(vec3(.35,.40,.48),vec3(.82,.88,1.),dark),c*(.55+k*.4));}` })); q.frustumCulled = false; this.drops = new T.Scene(); this.drops.add(q); }
   after(dt, s) { if (!this.rain || this.L.st) return; const w = this.wet; w.t.value = (w.t.value + dt * (1 + s * .03)) % 1000; w.k.value = this.rain; w.v.value = Math.min(3, s / 8); w.dark.value = this.mode === 'clear' ? 0 : 1; this.r.render(this.drops, this.flat); }
   model() { if (this.car) return; this.car = makeCar(this.texSize, this.u); this.scene.add(this.car); this.mirror = this.car.clone(true); this.mirror.scale.y = -1; this.scene.add(this.mirror); }
+  board(list, icon) { if (!this.signs) { if (!list.length) return; this.signs = new Signs(this.scene, icon); } const b = this.bendT * .0032; this.signs.set(this.L.st ? [] : list.map(e => [e[0], e[1], this.mode === 'live' ? e[2] : e[2] + b * Math.max(0, e[1]) ** 2]), this.mode === 'clear' ? 1 : .88, this.mode === 'live' ? .74 : 1); }
   setReal(on) { this.real = on; if (!on) this.model(); if (this.mode) this.look(this.mode); }
+  // the higher view: the camera climbs, the tyres stay where they are
+  eye(c) { if (this.lift < .001 || this.shot !== 'back') return c; const e = [c.e[0], c.e[1] * (1 + (this.mode === 'live' ? .30 : .62) * this.lift), c.e[2]], d = -1.2625 - c.e[0]; return { ...c, e, cy: c.cy - c.f * (e[1] - c.e[1]) / d }; }
   place(dt, s) { // puts the photo on the screen and the camera where the photographer stood
-    const st = this.L.st, L = this.L, o = this.shots[this.shot], c = this.mode === 'live' ? CAMS.high : o.c, H = this.h, W = this.w, k = st ? Math.min(W * (L.wide || .56) / c.sw, H * .62 / c.sh) : H * (this.mode === 'live' ? .40 : .53) / c.sh;
+    const st = this.L.st, L = this.L, o = this.shots[this.shot], c = st ? o.c : this.eye(this.mode === 'live' ? CAMS.high : o.c), H = this.h, W = this.w, k = st ? Math.min(W * (L.wide || .56) / c.sw, H * .62 / c.sh) : H * (this.mode === 'live' ? .40 - .075 * this.lift : .53 - .12 * this.lift) / c.sh;
     const x = W * ((st ? L.x || .5 : .478) - (L.x ? .30 : .14) * this.panel) - c.sw * k / 2, y = st ? H * (L.foot || .725) - c.sh * k : H * .955 - c.sh * k, bob = st ? 0 : Math.sin(this.dist * .9) * Math.min(1, s / 8) * .8, ox = x - c.sx * k, oy = y - c.sy * k, F = c.f * k, px = ox + c.cx * k, py = oy + c.cy * k, n = .2, cam = this.cam;
     cam.matrixAutoUpdate = false; cam.matrixWorld.set(c.R[0], c.U[0], -c.F[0], c.e[0], c.R[1], c.U[1], -c.F[1], c.e[1], c.R[2], c.U[2], -c.F[2], c.e[2], 0, 0, 0, 1); cam.matrixWorldAutoUpdate = false; cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
     cam.projectionMatrix.makePerspective(-n * px / F, n * (W - px) / F, n * py / F, -n * (H - py) / F, n, 600); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
@@ -228,6 +232,7 @@ void main(){vec2 q=vec2(p.x*a,p.y);float c=lay(q,17.,4.2)*.55+lay(q+3.1,27.,5.4)
     if (!this.real) if (!st) for (const w of this.car.wheels) w.rotation.z -= w.dir * s * dt / .335;
     if (this.real) { /* a photo does not turn */ } else if (st) { this.car.rotation.y = this.mirror.rotation.y = this.sh.rotation.y = spin; } else { this.car.rotation.y = this.sh.rotation.y = -this.bendT * .10; if (this.photo) this.photo.rotation.y = -Math.PI / 2; }
     if (!this.real) this.car.position.y = st ? 0 : Math.sin(this.dist * .9) * .004 * Math.min(1, s / 8);
+    { const v = s * 3.6; if (!this.high) this.up = false; else if (v > 40) this.up = true; else if (v < 32) this.up = false; this.lift += ((this.up ? 1 : 0) - this.lift) * Math.min(1, dt * .9); if (Math.abs(this.lift) < .002) this.lift = 0; }
     if (this.real) { this.sh.rotation.y = 0; this.place(dt, s); this.r.clear(); this.r.render(this.back, this.o); this.r.render(this.scene, c); this.r.render(this.top, this.flat); this.glowing(...this.spot); this.after(dt, s); return; }
     u.uHz.value = .548; c.matrixAutoUpdate = c.matrixWorldAutoUpdate = true;
     c.fov = l.fov + (st ? 0 : Math.min(5, s * .16)); c.position.set(...l.cam); if (!st) c.position.z += this.bendT * .5; else if (c.aspect < 1.6) c.position.multiplyScalar(1.6 / c.aspect); c.lookAt(l.look[0], l.look[1], l.look[2] + (st ? 0 : this.bendT * 1.4));

@@ -4,7 +4,7 @@ import android.content.*; import android.content.pm.*; import android.database.C
 final class Signals extends BroadcastReceiver {
     interface Watcher { void signals(String json); }
     static volatile Watcher watcher; private static Signals one; static synchronized Signals get(Context c) { if (one == null) one = new Signals(c.getApplicationContext()); return one; }
-    static final String[] NAMES = {"reverse", "lights", "left", "right", "pedal", "doors", "belt", "brake", "eco", "lane", "collision"};
+    static final String[] NAMES = {"reverse", "lights", "left", "right", "pedal", "doors", "belt", "brake", "eco", "lane", "collision", "park", "neutral", "drive", "doorfl", "doorfr", "doorrl", "doorrr", "boot"};
     private final Context c; private final Handler main = new Handler(Looper.getMainLooper()); private final Map<String, String> last = new java.util.concurrent.ConcurrentHashMap<String, String>(); private final Set<String> came = new HashSet<String>(); private final Map<String, String> rules = new HashMap<String, String>(); private final Map<String, Boolean> on = new LinkedHashMap<String, Boolean>();
     private Learner learner; private String learning; private boolean scanned;
     private Signals(Context c) { this.c = c; SharedPreferences p = Prefs.of(c); for (String n : NAMES) { String r = p.getString("rule_" + n, null); if (r != null) rules.put(n, r); } Set<String> known = new HashSet<String>(p.getStringSet("actions", new HashSet<String>())); known.add("android.backcar.action.STARTED"); known.add("android.backcar.action.FINISH"); listen(known); main.post(look); }
@@ -27,6 +27,7 @@ final class Signals extends BroadcastReceiver {
     private void check() { for (Map.Entry<String, String> r : rules.entrySet()) { String[] p = r.getValue().split("\\|", -1); if (p[0].equals("v") && p.length == 3) { String v = value(p[1]); if (v != null) set(r.getKey(), v.equals(p[2])); } } }
     private final Runnable look = new Runnable() { public void run() { boolean poll = false; for (String r : rules.values()) if (r.startsWith("v|p:") || r.startsWith("v|s:")) poll = true; if (poll) check(); main.postDelayed(this, poll ? 300 : 3000); } };
     private void set(String n, boolean v) { Boolean o = on.put(n, v); if (o == null || o != v) { Logs.event(c, "signal", n + "=" + v); tell(); } }
+    boolean door() { for (String n : new String[]{"doors", "doorfl", "doorfr", "doorrl", "doorrr", "boot"}) if (is(n)) return true; return false; }
     boolean is(String n) { Boolean b = on.get(n); return b != null && b; }
     String json() { try { JSONObject o = new JSONObject(), k = new JSONObject(); for (String n : NAMES) { k.put(n, rules.containsKey(n)); if (rules.containsKey(n)) o.put(n, is(n)); } return new JSONObject().put("on", o).put("known", k).toString(); } catch (JSONException e) { return "{}"; } }
     private void tell() { Watcher w = watcher; if (w != null) w.signals(json()); }
