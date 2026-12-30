@@ -18,6 +18,6 @@ const TK = 'Tokumeigakarinoaoshima', SA = 'CC BY-SA 4.0';
 export const PICS = {
   alto: [TK, 'CC0', 'Suzuki ALTO S (HA36S) rear.JPG'], wagonr: [TK, SA, 'Suzuki WAGON R HYBRID FZ Limited (DAA-MH55S-WFZB-LAJ).jpg'], swift: [TK, SA, 'Suzuki SWIFT XR Limited (DBA-ZC83S-VBGE-SJM) rear.jpg'],
   corolla: ['Own picture', '', 'Added by the owner of this app'], aqua: ['Mariordo (Mario Roberto Durán Ortiz)', SA, 'Toyota Prius c WAS 2017 1599.jpg'],
-  city: ['Bindydad123', SA, '2018 Honda City Hybrid (89).jpg'], civic: [TK, SA, 'Honda CIVIC SEDAN (FC) PROTOTYPE (5).jpg'], brv: ['RichardSummersault', 'CC0', 'Honda BR-V (Rear), Jakarta, Indonesia.jpg'],
+  city: ['Bindydad123', SA, '2018 Honda City Hybrid (89).jpg (shape and lower bumper after the picture of the owner of this app)'], civic: [TK, SA, 'Honda CIVIC SEDAN (FC) PROTOTYPE (5).jpg'], brv: ['RichardSummersault', 'CC0', 'Honda BR-V (Rear), Jakarta, Indonesia.jpg'],
   mira: [TK, SA, 'The rearview of Daihatsu Mira e-S L"SA III" 2WD (DBA-LA350S).jpg'], hijet: [TK, SA, 'Daihatsu HIJET CARGO Deluxe"SA III" 2WD (EBD-S321V-ZQDF) rear.jpg'], rocky: [TK, SA, 'Daihatsu Rocky Premium (5BA-A200S-GBVV) rear.jpg']
 };
