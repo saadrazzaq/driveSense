@@ -4,7 +4,7 @@ import android.app.*; import android.content.*; import android.location.*; impor
 public class DriveService extends Service implements LocationListener {
     interface Watcher { void gps(String json); }
     static volatile Watcher watcher; static volatile boolean settingsChanged = true; static volatile boolean testTone; static volatile int roadLimit; static volatile long roadLimitAt;
-    private final Trip trip = new Trip(); private final Alarm alarm = new Alarm(); private final Handler main = new Handler(Looper.getMainLooper());
+    private final Trip trip = new Trip(); private final Alarm alarm = new Alarm(); private final Still still = new Still(); private boolean wasStill = true; private java.lang.reflect.Method doubt; private boolean noDoubt; private final Handler main = new Handler(Looper.getMainLooper());
     private LocationManager gps; private Location before; private long lastFix, saved, asked; private double accel; private int limit = 60, margin; private boolean sound = true, listening; private String file = ""; private AudioTrack tone; private final Reminders remind = new Reminders(); private long remindAt; private int rPrayer, rBreak, rFog, rLights, rDoors; private String lang = "en";
     static void start(Context c) { Intent i = new Intent(c, DriveService.class); try { if (Build.VERSION.SDK_INT >= 26) Context.class.getMethod("startForegroundService", Intent.class).invoke(c, i); else c.startService(i); } catch (Exception e) { Logs.event(c, "service", "not started: " + (e.getCause() != null ? e.getCause() : e)); } }
     @Override public IBinder onBind(Intent i) { return null; }
@@ -30,11 +30,14 @@ public class DriveService extends Service implements LocationListener {
         if (settingsChanged) settings();
         if (l.hasAccuracy() && l.getAccuracy() > 60) return;
         long gap = lastFix == 0 ? 0 : at - lastFix; double d = before == null ? 0 : before.distanceTo(l), v = l.hasSpeed() ? l.getSpeed() : gap > 0 ? d / (gap / 1000.0) : 0; if (v > 90) return;
+        double raw = v; Signals sg = Signals.get(this); v = still.fix(v, doubt(l), l.getLatitude(), l.getLongitude(), l.getBearing(), l.hasAccuracy() ? l.getAccuracy() : 0, at, Obd.speed >= 0 && now - Obd.speedAt < 2500 ? Obd.speed : -1, sg.is("park") || sg.is("brake"));
+        if (still.still != wasStill) { wasStill = still.still; Logs.event(this, "car", (wasStill ? "stands" : "moves") + String.format(Locale.US, ", gps %.1f km/h, accuracy %.0f m", raw * 3.6, l.getAccuracy())); }
+        l.setLatitude(still.lat); l.setLongitude(still.lon); l.setBearing((float) still.bearing); l.setSpeed((float) v); d = before == null ? 0 : before.distanceTo(l);
         double was = before == null ? v : before.getSpeed(); if (gap > 100 && gap < 4000) accel += ((v - was) / (gap / 1000.0) - accel) * .6; else accel = 0;
         int s = trip.fix(v, at, d); if (s == 1) { file = "trip-" + Logs.stamp("yyyyMMdd-HHmmss") + ".csv"; Logs.openTrip(this, file); Logs.event(this, "trip", "start " + file); if (watcher == null && Prefs.num(this, "sDua", 1) != 0) offer(); } else if (s == -1) finish("parked");
         if (trip.on) {
             Bundle x = l.getExtras(); int sat = x == null ? -1 : x.getInt("satellites", -1);
-            Logs.row(String.format(Locale.US, "%s,%d,%.1f,%.6f,%.6f,%.0f,%.0f,%.0f,%d,%d,%.2f,%d%n", Logs.stamp("yyyy-MM-dd HH:mm:ss.SSS"), at, v * 3.6, l.getLatitude(), l.getLongitude(), l.getAltitude(), l.getBearing(), l.getAccuracy(), gap, now - at, accel, sat));
+            Logs.row(String.format(Locale.US, "%s,%d,%.1f,%.6f,%.6f,%.0f,%.0f,%.0f,%d,%d,%.2f,%d,%.1f%n", Logs.stamp("yyyy-MM-dd HH:mm:ss.SSS"), at, v * 3.6, l.getLatitude(), l.getLongitude(), l.getAltitude(), l.getBearing(), l.getAccuracy(), gap, now - at, accel, sat, raw * 3.6));
             int feel = trip.feel(accel, v, l.getBearing(), at); if (feel > 0) { Logs.event(this, feel == 1 ? "hard_brake" : feel == 2 ? "hard_start" : "sharp_turn", String.format(Locale.US, "%.1f m/s2 at %.0f km/h", accel, v * 3.6)); }
             if (now - saved > 15000) { saved = now; Prefs.of(this).edit().putString("open_trip", summary()).apply(); Player.get(this).remember(); }
         }
@@ -42,6 +45,8 @@ public class DriveService extends Service implements LocationListener {
         remind(v * 3.6); before = l; lastFix = at; Watcher w = watcher;
         if (w != null) try { w.gps(new JSONObject().put("v", v).put("b", l.getBearing()).put("lat", l.getLatitude()).put("lon", l.getLongitude()).put("age", now - at).put("acc", l.getAccuracy()).put("tot", Prefs.of(this).getFloat("total_km", 0) + (trip.on ? trip.km : 0)).put("rec", trip.on).put("km", trip.km).put("min", trip.on ? Math.round((at - trip.begin) / 60000.0) : trip.minutes()).put("avg", trip.average()).put("top", trip.top * 3.6).put("hb", trip.brakes).put("hs", trip.starts).put("ht", trip.turns).toString()); } catch (JSONException e) { /* cannot happen with plain numbers */ }
     }
+    /** How far the GPS speed may be off, in m/s. Only newer Android tells it. */
+    private double doubt(Location l) { if (noDoubt || Build.VERSION.SDK_INT < 26) return 0; try { if (doubt == null) doubt = Location.class.getMethod("getSpeedAccuracyMetersPerSecond"); return Math.min(5, ((Float) doubt.invoke(l)).doubleValue()); } catch (Exception e) { noDoubt = true; return 0; } }
     private String summary() { try { return new JSONObject().put("f", file).put("d", start()).put("km", Math.round(trip.km * 100) / 100.0).put("min", trip.minutes()).put("avg", Math.round(trip.average())).put("top", Math.round(trip.top * 3.6)).put("hb", trip.brakes).put("hs", trip.starts).put("ht", trip.turns).put("day", day()).toString(); } catch (JSONException e) { return "{}"; } }
     private String start() { return new java.text.SimpleDateFormat("EEE d MMM, h:mm a", Locale.US).format(new Date(System.currentTimeMillis() - (SystemClock.elapsedRealtime() - trip.begin))); }
     private String day() { return new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(System.currentTimeMillis() - (SystemClock.elapsedRealtime() - trip.begin))); }

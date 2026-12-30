@@ -50,6 +50,10 @@ Voice reminders (prayer, break, fog, headlights, open door) also speak while ano
 When a drive starts, the travel dua (Quran 43:13-14) is offered for one minute. The recitation is by Mishary Alafasy. It is loaded once from Quran.com and kept on the panel. Your own recording `Download/dua.mp3` is used first when it exists.
 
 ## Live road
+A parked car whose GPS drifts is held at one place and shows 0 (`Still.java`): it counts as moving after a clear speed, or after it has left the place by more than the signal can be wrong. With an OBD2 adapter the car's own speed decides.
+
+**Offline map:** the app asks once, while parked, and saves the roads of your city or area from OpenStreetMap in the background. It goes on after the car was switched off and renews itself every month (Settings, Offline map).
+
 The **Real Map** theme draws the OpenStreetMap roads around the car, with street names, and follows your position and direction. City, Open Road and Clear Road are drawings that follow the bends of the real road. On the road you always see the car from behind and its tyres roll with your speed. In Studio, Liquid, Carbon and Pearl the car is parked.
 
 Roads, limits, speed cameras, bumps, crossings and U-turns come from OpenStreetMap through the Overpass servers. Every part you drive through is kept on the panel and works later without internet. "Save this area" keeps about 15 x 15 km. Many roads in Pakistan have no limit on the map; then your own limit counts.
@@ -61,7 +65,7 @@ Roads, limits, speed cameras, bumps, crossings and U-turns come from OpenStreetM
 - **OBD2:** `Obd.java` sends only the reading questions listed in `ObdData.java`.
 
 ## Tests
-`cd web && node test.cjs` (needs Playwright's Chromium), `npx esbuild src/roads.js --bundle --format=esm --outfile=.roads.mjs && node roads.test.mjs`, and `android/test/Check.java`.
+`cd web && node test.cjs` (needs Playwright's Chromium), `npx esbuild src/roads.js --bundle --format=esm --outfile=.roads.mjs && node roads.test.mjs`, `npx esbuild src/offline.js --bundle --format=esm --outfile=.off.mjs && node offline.test.mjs`, and `android/test/Check.java`.
 
 ## Build
 Ubuntu 24.04: `apt install aapt apksigner zipalign dalvik-exchange libandroid-23-java openjdk-17-jdk-headless`, and Node.

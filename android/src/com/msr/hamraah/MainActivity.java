@@ -132,7 +132,7 @@ public class MainActivity extends Activity implements DriveService.Watcher, Play
         @JavascriptInterface public String songs() { return Player.get(MainActivity.this).list(); }
         @JavascriptInterface public void playSong(String p, String from) { Player.get(MainActivity.this).play(p, from); soon(); }
         @JavascriptInterface public void shuffle(boolean on) { Player.get(MainActivity.this).shuffle(on); }
-        @JavascriptInterface public void seek(int ms) { Player.get(MainActivity.this).seek(ms); songTime = 0; soon(); }
+        @JavascriptInterface public void seek(final int ms) { main.post(new Runnable() { public void run() { MediaController c = player; if (Player.get(MainActivity.this).own || c == null) Player.get(MainActivity.this).seek(ms); else try { c.getTransportControls().seekTo(ms); } catch (RuntimeException e) { /* that app is gone */ } songTime = 0; soon(); } }); }
         @JavascriptInterface public void findSongs() { Player.get(MainActivity.this).search(); }
         @JavascriptInterface public void media(String k) { MainActivity.this.media(k); }
         @JavascriptInterface public String starts() { return "{\"home\":" + Starter.home(MainActivity.this) + ",\"ok\":" + Starter.allowed(MainActivity.this) + "}"; }

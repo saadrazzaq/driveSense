@@ -1,0 +1,10 @@
+import assert from 'assert';import offline,{blocks} from './.off.mjs';import {Roads,key,blockQuery,split} from './.roads.mjs';
+const b=blocks(24.86,67.01,4);assert.equal(b.length,81);assert.equal(new Set(b.flat()).size,324);assert(b[0].includes(key(24.86,67.01)));
+const q=blockQuery(b[0]);assert(q.includes('timeout:60')&&!/\(24\.8\d+,[^)]*\)/.test(q.replaceAll(q.match(/\([-\d.]+,[-\d.]+,[-\d.]+,[-\d.]+\)/)[0],'')));console.log(q.match(/\([-\d.]+,[-\d.]+,[-\d.]+,[-\d.]+\)/)[0]);
+let T=1e12,fail=0,empty=false;const store={},S={offEvery:30};let asked=0;const ans=k=>({elements:empty?[]:[{type:'way',id:1,tags:{highway:'primary',name:'A'},geometry:[{lat:24.861,lon:67.011},{lat:24.875,lon:67.011},{lat:24.885,lon:67.011}]}]});
+const roads=new Roads({now:()=>T,load:k=>store[k]||'',save:(k,t)=>{store[k]=t},get:async()=>{throw 1}});
+const mk=()=>offline({S,roads,now:()=>T,net:()=>online,save(){},get:async q=>{asked++;if(fail-->0)throw new Error('busy');return ans(q)}});let online=true;let o=mk();const go=async(n=400)=>{for(let i=0;i<n&&o.working();i++){T+=3000;o.step();await new Promise(r=>setTimeout(r,0));await new Promise(r=>setTimeout(r,0))}};
+assert(o.ask());o.start(24.86,67.01,'near');fail=2;await go(3);assert(o.working());T+=6e5;await go(4);const half=S.off.i;assert(half>0&&half<9);
+o=mk();assert(o.working(),'goes on after a restart');online=false;const a0=asked;await go(5);assert.equal(asked,a0,'waits offline');online=true;T+=6e5;await go();assert(!o.working()&&S.off.at&&!o.ask());console.log('ok saved',Object.keys(store).length,'tiles');assert.equal(Object.keys(store).length,36);
+assert(JSON.parse(store[key(24.861,67.011)]).w.length===1&&JSON.parse(store[key(24.885,67.011)]).w.length===1&&JSON.parse(store[key(24.861,67.031)]).w.length===0);console.log('ok cut into tiles');
+const a1=asked;T+=20*864e5;o.step();assert.equal(asked,a1);T+=11*864e5;empty=true;o.step();await go();assert(asked>=a1+9&&!o.working());assert(JSON.parse(store[key(24.861,67.011)]).w.length===1,'old roads stay');console.log('ok renewed after 30 days, an empty answer keeps the old roads');

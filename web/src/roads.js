@@ -2,6 +2,13 @@
 export const TILE = .02, RANK = { motorway: 7, trunk: 6, primary: 5, secondary: 4, tertiary: 3, unclassified: 2, residential: 1, living_street: 1 };
 const R = Math.PI / 180, M = 111320, near = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 export const key = (la, lo) => Math.floor(la / TILE) + '_' + Math.floor(lo / TILE);
+const inBox = (k, x0, x1, y0, y1) => { const [a, b] = k.split('_').map(Number), e = 1e-9; return x1 >= a * TILE - e && x0 <= (a + 1) * TILE + e && y1 >= b * TILE - e && y0 <= (b + 1) * TILE + e; };
+/** One question for several neighbouring tiles, and its answer cut into those tiles again. */
+export const blockQuery = ks => { const a = ks.map(k => k.split('_').map(Number)), f = v => (v * TILE).toFixed(3), box = `(${f(Math.min(...a.map(t => t[0])))},${f(Math.min(...a.map(t => t[1])))},${f(Math.max(...a.map(t => t[0])) + 1)},${f(Math.max(...a.map(t => t[1])) + 1)})`; return query(ks[0]).replace(/\([-\d.]+,[-\d.]+,[-\d.]+,[-\d.]+\)/g, box).replace('timeout:25', 'timeout:60'); };
+export function split(j, ks) {
+  const o = {}; for (const k of ks) o[k] = []; for (const e of j.elements || []) for (const k of ks) { let hit = false; const g = e.geometry; if (g) { for (let i = 1; i < g.length && !hit; i++) { const p = g[i - 1], q = g[i]; if (p && q) hit = inBox(k, Math.min(p.lat, q.lat), Math.max(p.lat, q.lat), Math.min(p.lon, q.lon), Math.max(p.lon, q.lon)); } } else { const p = e.center || e; hit = inBox(k, p.lat, p.lat, p.lon, p.lon); } if (hit) o[k].push(e); }
+  for (const k of ks) o[k] = pack({ elements: o[k] }); return o;
+}
 export const query = k => { const [a, b] = k.split('_').map(Number), f = v => (v * TILE).toFixed(3), box = `(${f(a)},${f(b)},${f(a + 1)},${f(b + 1)})`; return `[out:json][timeout:25];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"]${box};node["highway"~"^(speed_camera|traffic_signals)$"]${box};node["traffic_calming"]${box};node["railway"="level_crossing"]${box};node["barrier"="toll_booth"]${box};node["amenity"~"^(fuel|hospital|school)$"]${box};node["amenity"="place_of_worship"]["religion"="muslim"]${box};);out body geom qt;(way["amenity"~"^(fuel|hospital|school)$"]${box};way["amenity"="place_of_worship"]["religion"="muslim"]${box};);out tags center qt;`; };
 export function limit(t) { const s = String(t.maxspeed || t['maxspeed:forward'] || ''), m = s.match(/^(\d{1,3})(\s*(km\/h|kmh|kph|mph))?$/i); if (!m) return 0; const v = +m[1] * (/mph/i.test(m[2] || '') ? 1.609 : 1); return v >= 10 && v <= 140 ? Math.round(v) : 0; }
 /** Keeps only what is needed: about a tenth of the size. */
@@ -21,6 +28,8 @@ export class Roads {
     if (net && !this.busy && this.o.now() > this.pauseTo && !(this.o.one && this.tiles.size)) { let best = null, bd = 1e9; for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) { const k = (a + x) + '_' + (b + y), d = Math.hypot((a + x + .5) * TILE - la, (b + y + .5) * TILE - lo); if ((!this.tiles.has(k) || this.tiles.get(k).v < 2) && d < bd) { bd = d; best = k; } } if (best) this.fetch(best); }
   }
   read(k) { try { const s = this.o.load(k); const j = s ? JSON.parse(s) : null; return j && (j.v === 1 || j.v === 2) ? j : null; } catch (e) { return null; } }
+  /** A tile that came from the offline map. */
+  put(k, t) { this.o.save(k, JSON.stringify(t)); if (!this.centre) return; const [a, b] = this.centre.split('_').map(Number), [x, y] = k.split('_').map(Number); if (Math.abs(a - x) < 2 && Math.abs(b - y) < 2) { this.tiles.set(k, t); this.build(); } }
   fetch(k) { this.busy = true; return this.o.get(query(k)).then(j => { if (j.remark && !(j.elements || []).length) throw new Error(j.remark); const t = pack(j); this.o.save(k, JSON.stringify(t)); if (this.centre) { const [a, b] = this.centre.split('_').map(Number), [x, y] = k.split('_').map(Number); if (Math.abs(a - x) < 2 && Math.abs(b - y) < 2) { this.tiles.set(k, t); this.build(); } } this.fails = 0; this.pauseTo = this.o.now() + 1500; this.busy = false; return true; }).catch(e => { this.fails = (this.fails || 0) + 1; this.pauseTo = this.o.now() + Math.min(300, 10 * 2 ** this.fails) * 1000; this.busy = false; if (this.o.note) this.o.note(String(e.message || e)); return false; }); }
   build() {
     this.reset(); for (const t of this.tiles.values()) {
