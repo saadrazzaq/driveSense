@@ -30,6 +30,12 @@ Finds mp3, m4a, aac, flac, ogg, opus and wav files on the panel and on USB stick
 ## Your car and words
 Settings has a number plate field with three plate colours. The plate is drawn on the car and stays on the panel: it is never sent or written to the logs. The full Bismillah stands at the top of the screen (Amiri Quran font, SIL Open Font License) and can be switched off.
 
+## Day and night
+Every theme has a day and a night view. Automatic changes at sunrise and sunset at your place. Themes also has a fixed Day and Night.
+
+## Steering wheel and rear camera
+Next, Previous and Play from the steering wheel work as media buttons after you teach them in the settings of the panel. Settings, Steering wheel buttons shows what arrives and lets you choose another action. In reverse, most panels show their own camera above every app. Where they do not, DriveSense can open the camera after you teach the reverse gear, if the panel gives its camera to apps.
+
 ## Widgets
 Everything is switched on or off under **Widgets**: up to six cards, signs ahead, boards beside the road, round dial, date and next prayer, gear, open door and a higher view above 40 km/h. Gear and doors come from the panel after you teach them; without that the gear is marked as a guess. The driving report counts hard braking, fast starts and sharp turns from GPS. The fuel log measures from one full tank to the next.
 
@@ -38,7 +44,7 @@ Voice reminders (prayer, break, fog, headlights, open door) also speak while ano
 When a drive starts, the travel dua (Quran 43:13-14) is offered for one minute. The recitation is by Mishary Alafasy. It is loaded once from Quran.com and kept on the panel. Your own recording `Download/dua.mp3` is used first when it exists.
 
 ## Live road
-The **Real Map** theme draws the OpenStreetMap roads around the car, with street names, and follows your position and direction. Night City, Dusk Drive and Clear Road are drawings that follow the bends of the real road. On the road you always see the car from behind and its tyres roll with your speed. In Studio, Liquid, Carbon and Pearl the car is parked.
+The **Real Map** theme draws the OpenStreetMap roads around the car, with street names, and follows your position and direction. City, Open Road and Clear Road are drawings that follow the bends of the real road. On the road you always see the car from behind and its tyres roll with your speed. In Studio, Liquid, Carbon and Pearl the car is parked.
 
 Roads, limits, speed cameras, bumps, crossings and U-turns come from OpenStreetMap through the Overpass servers. Every part you drive through is kept on the panel and works later without internet. "Save this area" keeps about 15 x 15 km. Many roads in Pakistan have no limit on the map; then your own limit counts.
 

@@ -10,7 +10,7 @@ final class Signals extends BroadcastReceiver {
     private Signals(Context c) { this.c = c; SharedPreferences p = Prefs.of(c); for (String n : NAMES) { String r = p.getString("rule_" + n, null); if (r != null) rules.put(n, r); } Set<String> known = new HashSet<String>(p.getStringSet("actions", new HashSet<String>())); known.add("android.backcar.action.STARTED"); known.add("android.backcar.action.FINISH"); listen(known); main.post(look); }
     private void listen(Set<String> a) { IntentFilter f = new IntentFilter(); for (String s : a) f.addAction(s); try { c.registerReceiver(this, f); } catch (RuntimeException e) { Logs.event(c, "signals", e.toString()); } }
     // ---- names of messages, read from the maker's own apps
-    private static final Pattern WORD = Pattern.compile("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+){2,8}"), CAR = Pattern.compile("(?i)back_?car|revers|rear|gear|door|light|lamp|illum|brake|belt|canbus|mcu|carinfo|car_?state|acc_?o|vehicle|adas|eco");
+    private static final Pattern WORD = Pattern.compile("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+){2,8}"), CAR = Pattern.compile("(?i)back_?car|revers|rear|gear|door|light|lamp|illum|brake|belt|canbus|mcu|carinfo|car_?state|acc_?o|vehicle|adas|eco|ir_?key|steer|wheel|swc|key_?(down|event|code|press)");
     private void scan() {
         if (scanned) return; scanned = true; final Set<String> out = new TreeSet<String>();
         for (PackageInfo p : c.getPackageManager().getInstalledPackages(0)) { if ((p.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0 || p.packageName.startsWith("com.google.") || p.packageName.startsWith("com.android.")) continue;
@@ -19,9 +19,16 @@ final class Signals extends BroadcastReceiver {
     }
     @Override public void onReceive(Context x, Intent i) {
         String a = String.valueOf(i.getAction()); came.add(a); StringBuilder b = new StringBuilder(a); Bundle e = i.getExtras(); if (e != null) try { for (String k : e.keySet()) { Object v = e.get(k); String s = v instanceof byte[] ? Arrays.toString((byte[]) v) : v instanceof int[] ? Arrays.toString((int[]) v) : String.valueOf(v); last.put("b:" + a + ":" + k, s); if (b.length() < 400) b.append(' ').append(k).append('=').append(s); } } catch (RuntimeException z) { /* cannot be read */ }
-        Logs.event(c, "car_message", b.toString());
+        Logs.event(c, "car_message", b.toString()); wheel(a, e);
         for (Map.Entry<String, String> r : rules.entrySet()) { String[] p = r.getValue().split("\\|", -1); if (p[0].equals("a") && p.length == 3) { if (p[1].equals(a)) set(r.getKey(), true); else if (p[2].equals(a)) set(r.getKey(), false); } } check();
     }
+    /** A button that comes as a message of the panel, for example com.microntek.irkeyDown with a number. */
+    private static final Pattern KEY = Pattern.compile("(?i)ir_?key|steer|wheel|swc|key_?(down|event|code|press)");
+    private void wheel(String a, Bundle e) {
+        if (!KEY.matcher(a).find() || a.matches("(?i).*key_?up.*")) return; String n = ""; if (e != null) try { for (String k : new TreeSet<String>(e.keySet())) { Object v = e.get(k); if (v instanceof Integer || v instanceof Byte || v instanceof Short || v instanceof String && ((String) v).length() < 24) { n = k + "=" + v; if (k.toLowerCase(Locale.US).contains("key")) break; } } } catch (RuntimeException z) { return; }
+        String x = Keys.press(c, "b:" + a + ":" + n, n.isEmpty() ? a.substring(a.lastIndexOf('.') + 1) : n, ""); if (x.isEmpty() || x.equals("same") || x.equals("none")) return; if (x.equals("next") || x.equals("prev") || x.equals("play")) Player.get(c).key(x); else { Keys.Watcher w = Keys.watcher; if (w != null) w.key("", "", x, false); }
+    }
+    void findKeys() { new Thread("keys") { @Override public void run() { scan(); } }.start(); }
     private static String prop(String k) { try { return (String) Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, k); } catch (Exception e) { return null; } }
     private String value(String k) { if (k.startsWith("p:")) return prop(k.substring(2)); if (k.startsWith("s:")) try { return Settings.System.getString(c.getContentResolver(), k.substring(2)); } catch (RuntimeException e) { return null; } return last.get(k); }
     private void check() { for (Map.Entry<String, String> r : rules.entrySet()) { String[] p = r.getValue().split("\\|", -1); if (p[0].equals("v") && p.length == 3) { String v = value(p[1]); if (v != null) set(r.getKey(), v.equals(p[2])); } } }
