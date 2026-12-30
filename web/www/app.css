@@ -70,3 +70,6 @@ body[data-theme=carbon] #ahead{left:43%;max-width:21rem}body[data-theme=carbon].
 .row .ok{color:#48cf87;flex:none}[data-tone=light] .row .ok{color:#127a43}
 .foot{position:sticky;bottom:-2rem;justify-content:flex-end;background:var(--sheet);padding:.8rem 0 2rem;margin-bottom:-2rem}
 #tell{height:2.4rem}#tell i{display:inline-block;margin-left:.8rem;opacity:.22;color:#35d07f}#tell i.on{opacity:1}#tell svg{width:2.3rem;height:2.3rem;stroke-width:2}[data-tone=light] #tell i{color:#0c8a4a}body[data-lay=st] #tell i{margin:0 .8rem 0 0}body[data-theme=carbon] #tell i{margin:0 0 0 .8rem}
+
+#names,#osm{display:none}body[data-theme=live] #names{display:block;position:absolute;left:0;top:0;right:0;bottom:5.4rem;overflow:hidden;pointer-events:none}#names span{position:absolute;left:0;top:0;white-space:nowrap;font-weight:600;font-size:1.15rem;color:#f3f6fb;background:rgba(20,30,46,.86);border-radius:.7rem;padding:.2rem .7rem}
+body[data-theme=live] #osm{display:block;position:absolute;left:50%;transform:translateX(-50%);bottom:5.55rem;font-style:normal;font-size:.8rem;color:#b9c4d6}body[data-theme=live]{--card:rgba(23,32,48,.90);--key:#2d3a50;--dock:#0c121d;--dim:#c6cfdd;background:#141c2a}body[data-theme=live] #ui:before{background:linear-gradient(rgba(10,16,27,.85),rgba(10,16,27,0))}
