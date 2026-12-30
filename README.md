@@ -99,3 +99,5 @@ From Wikimedia Commons, cut out and recoloured (the Alto also straightened). The
 - mira: [The rearview of Daihatsu Mira e-S L"SA III" 2WD (DBA-LA350S).jpg](https://commons.wikimedia.org/wiki/File:The_rearview_of_Daihatsu_Mira_e-S_L%22SA_III%22_2WD_%28DBA-LA350S%29.jpg), Tokumeigakarinoaoshima, CC BY-SA 4.0
 - hijet: [Daihatsu HIJET CARGO Deluxe"SA III" 2WD (EBD-S321V-ZQDF) rear.jpg](https://commons.wikimedia.org/wiki/File:Daihatsu_HIJET_CARGO_Deluxe%22SA_III%22_2WD_%28EBD-S321V-ZQDF%29_rear.jpg), Tokumeigakarinoaoshima, CC BY-SA 4.0
 - rocky: [Daihatsu Rocky Premium (5BA-A200S-GBVV) rear.jpg](https://commons.wikimedia.org/wiki/File:Daihatsu_Rocky_Premium_%285BA-A200S-GBVV%29_rear.jpg), Tokumeigakarinoaoshima, CC BY-SA 4.0
+- ciaz: [Suzuki Ciaz (53580686114).jpg](https://commons.wikimedia.org/wiki/File:Suzuki_Ciaz_%2853580686114%29.jpg), Jason Lawrence, CC BY 2.0
+- cross: [Toyota COROLLA CROSS GR SPORT (6AA-MXGH15-RHXRB).jpg](https://commons.wikimedia.org/wiki/File:Toyota_COROLLA_CROSS_GR_SPORT_%286AA-MXGH15-RHXRB%29.jpg), Tokumeigakarinoaoshima, CC0

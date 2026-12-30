@@ -10,14 +10,20 @@ export const MAKERS = [
   ['Other makers', [M('dayz', 'Nissan Dayz', 'box', 3.395, 1.475, 1.62, 2.43, .275), M('alsvin', 'Changan Alsvin', 'sedan', 4.39, 1.725, 1.49, 2.535, .305), M('mghs', 'MG HS', 'suv', 4.574, 1.876, 1.664, 2.72, .355, { a: 1 }), M('h6', 'Haval H6', 'suv', 4.653, 1.886, 1.73, 2.738, .36, { a: 1 })]],
   ['My car is not here', [M('x-small', 'Small hatchback', 'kei', 3.4, 1.48, 1.49, 2.45, .275), M('x-hatch', 'Hatchback', 'hatch', 3.9, 1.70, 1.51, 2.52, .30), M('x-sedan', 'Sedan', 'sedan', 4.5, 1.75, 1.47, 2.65, .31), M('x-tall', 'Tall small car', 'box', 3.4, 1.48, 1.65, 2.45, .275), M('x-suv', 'SUV', 'suv', 4.4, 1.82, 1.66, 2.65, .345), M('x-van', 'Van', 'van', 3.4, 1.48, 1.89, 2.43, .275)]]
 ];
-export const COLOURS = [['white', 'White', 0xd3d6d8], ['pearl', 'Pearl', 0xc9c2b2], ['silver', 'Silver', 0x868c93], ['grey', 'Grey', 0x4d5359], ['black', 'Black', 0x0e1013], ['wine', 'Wine red', 0x70091c], ['red', 'Red', 0x960b15], ['blue', 'Blue', 0x0c2c6b], ['sky', 'Light blue', 0x3f6f94], ['green', 'Green', 0x143a29], ['bronze', 'Bronze', 0x573e29], ['orange', 'Orange', 0xa8410a]];
+export const COLOURS = [['own', 'As in the photo', 0xd3d6d8], ['white', 'White', 0xd3d6d8], ['pearl', 'Pearl', 0xc9c2b2], ['silver', 'Silver', 0x868c93], ['grey', 'Grey', 0x4d5359], ['black', 'Black', 0x0e1013], ['wine', 'Wine red', 0x70091c], ['red', 'Red', 0x960b15], ['blue', 'Blue', 0x0c2c6b], ['sky', 'Light blue', 0x3f6f94], ['green', 'Green', 0x143a29], ['bronze', 'Bronze', 0x573e29], ['orange', 'Orange', 0xa8410a]];
 export const model = id => { for (const m of MAKERS) for (const x of m[1]) if (x.id === id) return x; return null; }, maker = id => { const m = MAKERS.find(m => m[1].some(x => x.id === id)); return m && !/^(Other|My|Kia)/.test(m[0]) ? m[0] : ''; }, colour = id => (COLOURS.find(c => c[0] === id) || COLOURS[0])[2];
 
 // Real rear photos: all free to use when the photographer is named. They were cut out and recoloured, the Alto also straightened.
 const TK = 'Tokumeigakarinoaoshima', SA = 'CC BY-SA 4.0';
-export const PICS = {
+const FREE = {
   alto: [TK, 'CC0', 'Suzuki ALTO S (HA36S) rear.JPG'], wagonr: [TK, SA, 'Suzuki WAGON R HYBRID FZ Limited (DAA-MH55S-WFZB-LAJ).jpg'], swift: [TK, SA, 'Suzuki SWIFT XR Limited (DBA-ZC83S-VBGE-SJM) rear.jpg'],
-  corolla: ['Own picture', '', 'Added by the owner of this app'], aqua: ['Mariordo (Mario Roberto Durán Ortiz)', SA, 'Toyota Prius c WAS 2017 1599.jpg'],
+  aqua: ['Mariordo (Mario Roberto Durán Ortiz)', SA, 'Toyota Prius c WAS 2017 1599.jpg'],
   city: ['Bindydad123', SA, '2018 Honda City Hybrid (89).jpg (shape and lower bumper after the picture of the owner of this app)'], civic: [TK, SA, 'Honda CIVIC SEDAN (FC) PROTOTYPE (5).jpg'], brv: ['RichardSummersault', 'CC0', 'Honda BR-V (Rear), Jakarta, Indonesia.jpg'],
-  mira: [TK, SA, 'The rearview of Daihatsu Mira e-S L"SA III" 2WD (DBA-LA350S).jpg'], hijet: [TK, SA, 'Daihatsu HIJET CARGO Deluxe"SA III" 2WD (EBD-S321V-ZQDF) rear.jpg'], rocky: [TK, SA, 'Daihatsu Rocky Premium (5BA-A200S-GBVV) rear.jpg']
+  mira: [TK, SA, 'The rearview of Daihatsu Mira e-S L"SA III" 2WD (DBA-LA350S).jpg'], hijet: [TK, SA, 'Daihatsu HIJET CARGO Deluxe"SA III" 2WD (EBD-S321V-ZQDF) rear.jpg'], rocky: [TK, SA, 'Daihatsu Rocky Premium (5BA-A200S-GBVV) rear.jpg'],
+  ciaz: ['Jason Lawrence', 'CC BY 2.0', 'Suzuki Ciaz (53580686114).jpg'], cross: [TK, 'CC0', 'Toyota COROLLA CROSS GR SPORT (6AA-MXGH15-RHXRB).jpg']
 };
+// cars/list.js says which pictures this build has, and which of them its owner added himself (those stay out of the public build).
+const L = globalThis.HAVE || Object.keys(FREE), MINE = globalThis.OWNPICS || [];
+export const PICS = {}; for (const id of L) PICS[id] = MINE.includes(id) || !FREE[id] ? ['Own picture', '', 'Added by the owner of this app'] : FREE[id];
+/** Only cars with a real photo are offered, and the plain shapes for a car that is not in the list. */
+export const offered = () => MAKERS.map(m => [m[0], m[1].filter(x => PICS[x.id] || /^x-/.test(x.id))]).filter(m => m[1].length);
