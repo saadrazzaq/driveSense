@@ -1,15 +1,17 @@
 // Cars drawn from code: own shapes in the proportions of each model, without any maker's badge. Units are metres: x forward, y up, z right.
 import * as T from 'three';
+import { graded, NOISE_GL, ENV_GL } from './fx.js';
 const K = 350, OX = 2.45, OY = 690; // how the side, front and rear lie on the picture
 export const envGLSL = `
 uniform vec3 eTop,eMid,eHor,eGnd,eGlow; uniform float eBox,eCity,eScroll;
+${ENV_GL}
 vec3 env(vec3 d){
   float y=d.y;
-  vec3 c=y>0.?mix(eHor,mix(eMid,eTop,smoothstep(.25,.95,y)),smoothstep(0.,.32,y)):mix(eHor,eGnd,smoothstep(0.,-.22,y));
+  vec3 c=y>0.?hdr(d):mix(hdr(vec3(d.x,.02,d.z)),eGnd,smoothstep(0.,-.22,y));
   // studio soft boxes
   float a=smoothstep(.62,.70,y)*smoothstep(.985,.95,y)*smoothstep(.55,.45,abs(d.z));
   float b=smoothstep(.20,.26,y)*smoothstep(.46,.40,y)*smoothstep(.93,.85,abs(d.x));
-  c+=eGlow*(a*1.0+b*.42)*eBox;
+  c+=eGlow*(a*.35+b*.12)*eBox;
   // street lamps and shop windows sliding past
   float s=d.x/(abs(d.y)+abs(d.z)+.15)*1.6-eScroll;
   float lamp=smoothstep(.40,.5,abs(fract(s*.5)-.5))*smoothstep(.45,.6,y)*smoothstep(.98,.8,y);
@@ -21,7 +23,7 @@ const vert = `
 varying vec3 vP,vN,vW,vV;
 void main(){vP=position;vN=normal;vec4 w=modelMatrix*vec4(position,1.);vV=w.xyz-cameraPosition;vW=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const bodyFrag = `
-precision highp float; varying vec3 vP,vN,vW,vV; uniform sampler2D tCol,tMat; uniform vec3 paint,key; uniform float brake,lamps,fade,turnL,turnR,blink; uniform vec4 wh; uniform float arch,edge;
+precision highp float; varying vec3 vP,vN,vW,vV; uniform sampler2D tCol,tMat; uniform vec3 paint,key; uniform float brake,lamps,fade,turnL,turnR,blink; uniform vec4 wh; uniform float arch,edge,day,night,rain; uniform vec3 sunD; uniform sampler2D nz;
 ${envGLSL}
 void main(){
   vec3 n0=normalize(vN),a=abs(n0); vec4 col=vec4(0.),mat=vec4(.55,0.,1.,1.);
@@ -34,24 +36,30 @@ void main(){
   float nv=clamp(-dot(N,V),0.,1.),fr=pow(1.-nv,4.);
   vec3 R=reflect(V,N); vec3 e=env(R);
   float d=.5+.5*dot(N,key); d=d*d;
-  vec3 amb=mix(eGnd,eMid,.5+.5*N.y);
-  vec3 base=mix(col.rgb,paint,mat.b);
-  vec3 lit=base*(amb*.62+.12+d*.80*(eTop*.35+.42));
+  vec3 amb=irr(vec3(N.x,max(N.y,-.15),N.z));amb=mix(amb,eGnd,smoothstep(.1,-.8,N.y)*.8);
+  // where light hardly gets: sills, wheel arches, under the bumpers and the mirrors
+  float ao=mix(.42,1.,smoothstep(.16,.62,vP.y+.25*max(N.y,0.)));{vec2 q=vec2(vP.x-(vP.x>0.?wh.x:wh.y),vP.y-wh.z);ao*=mix(.55,1.,smoothstep(arch-.01,arch+.13,length(q)));}
+  float flk=texture2D(nz,vP.xy*vec2(3.1,3.7)+vP.z*2.3).g-.5;
+  vec3 base=mix(col.rgb,paint*mix(.78,1.,smoothstep(.12,.7,dot(paint,vec3(.33)))),mat.b);
+  vec3 lit=base*(amb*.95+.16+d*.86*mix(vec3(.34,.33,.40),vec3(1.,.97,.90),day))*ao;
   lit+=mat.b*paint*pow(nv,4.)*.22;                       // depth of the metallic coat
-  lit+=e*mat.r*(mix(.09,.95,fr)+mat.b*.07)*mix(vec3(1.),vec3(1.,.80,.82),mat.b*(1.-fr));
+  lit+=mat.b*paint*flk*pow(nv,2.)*.55*(.4+d);
+  lit+=e*mat.r*(mix(.13,1.,fr)+mat.b*.12)*mix(.55,1.,ao);
+  lit+=vec3(1.,.95,.86)*pow(max(dot(R,sunD),0.),240.)*day*mat.r*1.4;
   float em=mat.g; vec3 glow=col.rgb*em;
   bool rear=vP.x<0.;
   float k=rear?(.55+.9*brake+.35*lamps):(.25+1.1*lamps);
   if(col.g>.35&&col.g<.75&&col.b<.25&&em>.2){k=((vP.z<0.?turnL:turnR)*blink)*1.7+.06;}
   lit+=glow*k*1.25;
+  if(rain>.01){vec4 b=texture2D(nz,vec2(vP.x+vP.z*.7,vP.y+vP.x*.2)*2.6);lit+=e*smoothstep(.72,.95,b.a)*rain*.18;}
   gl_FragColor=vec4(lit,fade);
 }`;
 const plainFrag = `
 precision highp float; varying vec3 vP,vN,vW,vV; uniform vec3 tint,key; uniform float gloss,metal,fade;
 ${envGLSL}
 void main(){vec3 N=normalize(vW),V=normalize(vV);if(dot(N,V)>0.)N=-N;float nv=clamp(-dot(N,V),0.,1.),fr=pow(1.-nv,4.);
-vec3 e=env(reflect(V,N));float d=.5+.5*dot(N,key);vec3 amb=mix(eGnd,eMid,.5+.5*N.y);
-vec3 c=tint*(amb*.8+.16+d*d*.9*(eTop*.35+.45))*(1.-metal*.35)+e*gloss*mix(mix(.08,.7,metal),1.,fr)*mix(vec3(1.),tint*1.2,metal);
+vec3 e=env(reflect(V,N));float d=.5+.5*dot(N,key);vec3 amb=irr(vec3(N.x,max(N.y,-.15),N.z));
+float ao=mix(.50,1.,smoothstep(.0,.55,vP.y+step(.6,abs(vP.z))*.2));vec3 c=tint*ao*(amb*.85+.14+d*d*.7)*(1.-metal*.35)+e*gloss*mix(mix(.08,.7,metal),1.,fr)*mix(vec3(1.),tint*1.2,metal);
 gl_FragColor=vec4(c,fade);}`;
 
 
@@ -137,8 +145,8 @@ function bodyGeometry(s) {
 /** m: the model, paint: a colour number, plate: the shared number plate picture */
 export function makeCar(size, U, m, paint, plate) {
   const s = shape(m), [tCol, tMat] = atlas(size, s), car = new T.Group(), junk = [tCol, tMat], u = { ...U, tCol: { value: tCol }, tMat: { value: tMat }, paint: { value: new T.Color(paint) }, brake: { value: 0 }, lamps: { value: 1 }, fade: { value: 1 }, turnL: { value: 0 }, turnR: { value: 0 }, blink: { value: 0 }, wh: { value: new T.Vector4(s.wf, s.wr, s.r, s.hw - .28) }, arch: { value: s.arch }, edge: { value: s.F } };
-  const O = { transparent: true, vertexShader: vert }; car.add(new T.Mesh(bodyGeometry(s), new T.ShaderMaterial({ uniforms: u, fragmentShader: bodyFrag, ...O })));
-  const mat = (c, gloss, metal) => new T.ShaderMaterial({ uniforms: { ...U, tint: { value: new T.Color(c) }, gloss: { value: gloss }, metal: { value: metal }, fade: u.fade }, fragmentShader: plainFrag, side: T.DoubleSide, ...O });
+  const O = { transparent: true, vertexShader: vert }; car.add(new T.Mesh(bodyGeometry(s), new T.ShaderMaterial({ uniforms: u, fragmentShader: graded(bodyFrag), ...O })));
+  const mat = (c, gloss, metal) => new T.ShaderMaterial({ uniforms: { ...U, tint: { value: new T.Color(c) }, gloss: { value: gloss }, metal: { value: metal }, fade: u.fade }, fragmentShader: graded(plainFrag), side: T.DoubleSide, ...O });
   const rubber = mat(0x131416, .12, 0), black = mat(0x101114, .5, 0), alloy = mat(0x9aa1aa, .55, 1), dark = mat(0x08090a, 0, 0), coat = mat(paint, .8, 0), disc = mat(0x5a5f66, .5, 1), add = (g, mt, x, y, z, p = car) => { const o = new T.Mesh(g, mt); o.position.set(x, y, z); p.add(o); return o; };
   // wheels, drawn for a radius of .335
   const q = s.r / .335, ring = l => new T.LatheGeometry(l.map(p => new T.Vector2(p[0], p[1])), 40), tyre = ring([[.225, -.10], [.300, -.112], [.325, -.095], [.335, -.05], [.335, .05], [.325, .095], [.300, .112], [.225, .10]]), lip = ring([[.205, .02], [.215, .098], [.232, .106], [.236, .095]]);

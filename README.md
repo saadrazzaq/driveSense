@@ -12,7 +12,7 @@ Android 5.0 and newer.
 
 ## Two apps
 - **DriveSense.apk** is for the Toyota Raize and shows the real car.
-- **DriveSense-Cars.apk** is for all other cars. It asks for the model, colour, gearbox, hybrid, and lane or collision assist at the first start, and shows only what fits: no P N D for a manual, no lane assist where there is none. The cars are drawn from code in the proportions of each model. They are not copies of the makers' designs and carry no badges.
+- **DriveSense-Cars.apk** is for all other cars. It asks for the model, colour, gearbox, hybrid, and lane or collision assist at the first start, and shows only what fits: no P N D for a manual, no lane assist where there is none. Alto, Wagon R, Swift, Aqua, City, Civic, BR-V, Mira, Hijet and Rocky are real photos from behind that take any of the 12 colours; the other cars are drawn from code in the proportions of each model. The number plate shows the name of the chosen car until you enter your own number. They are not copies of the makers' designs and carry no badges.
 
 Both come from the same source. `android/build.sh` builds them after `web/build.sh`.
 
@@ -80,3 +80,22 @@ Map data © OpenStreetMap contributors (ODbL). Uses three.js (MIT), qrcode-gener
 https://saadrazzaq.github.io/driveSense/
 
 `cd web && node build-demo.cjs` writes the page to `demo/`. The branch `gh-pages` holds its content.
+
+## New in 2.3
+
+Real skies and light (Poly Haven HDRIs, CC0), procedural asphalt with stones, cracks and repairs, ambient occlusion, soft sun shadows, wet roads that mirror the street and the car, particles (rain splashes, spray, dust, leaves) and film-like colours. Automatic graphics starts in the middle, climbs only when the panel keeps above 52 pictures a second, and drops effects first when it falls below 38. Light turns the extra effects off.
+
+## Car photos
+
+From Wikimedia Commons, cut out and recoloured (the Alto also straightened). The changed pictures are shared under the same licence as the original.
+
+- alto: [Suzuki ALTO S (HA36S) rear.JPG](https://commons.wikimedia.org/wiki/File:Suzuki_ALTO_S_%28HA36S%29_rear.JPG), Tokumeigakarinoaoshima, CC0
+- wagonr: [Suzuki WAGON R HYBRID FZ Limited (DAA-MH55S-WFZB-LAJ).jpg](https://commons.wikimedia.org/wiki/File:Suzuki_WAGON_R_HYBRID_FZ_Limited_%28DAA-MH55S-WFZB-LAJ%29.jpg), Tokumeigakarinoaoshima, CC BY-SA 4.0
+- swift: [Suzuki SWIFT XR Limited (DBA-ZC83S-VBGE-SJM) rear.jpg](https://commons.wikimedia.org/wiki/File:Suzuki_SWIFT_XR_Limited_%28DBA-ZC83S-VBGE-SJM%29_rear.jpg), Tokumeigakarinoaoshima, CC BY-SA 4.0
+- aqua: [Toyota Prius c WAS 2017 1599.jpg](https://commons.wikimedia.org/wiki/File:Toyota_Prius_c_WAS_2017_1599.jpg), Mariordo (Mario Roberto Durán Ortiz), CC BY-SA 4.0
+- city: [2018 Honda City Hybrid (89).jpg](https://commons.wikimedia.org/wiki/File:2018_Honda_City_Hybrid_%2889%29.jpg), Bindydad123, CC BY-SA 4.0
+- civic: [Honda CIVIC SEDAN (FC) PROTOTYPE (5).jpg](https://commons.wikimedia.org/wiki/File:Honda_CIVIC_SEDAN_%28FC%29_PROTOTYPE_%285%29.jpg), Tokumeigakarinoaoshima, CC BY-SA 4.0
+- brv: [Honda BR-V (Rear), Jakarta, Indonesia.jpg](https://commons.wikimedia.org/wiki/File:Honda_BR-V_%28Rear%29,_Jakarta,_Indonesia.jpg), RichardSummersault, CC0
+- mira: [The rearview of Daihatsu Mira e-S L"SA III" 2WD (DBA-LA350S).jpg](https://commons.wikimedia.org/wiki/File:The_rearview_of_Daihatsu_Mira_e-S_L%22SA_III%22_2WD_%28DBA-LA350S%29.jpg), Tokumeigakarinoaoshima, CC BY-SA 4.0
+- hijet: [Daihatsu HIJET CARGO Deluxe"SA III" 2WD (EBD-S321V-ZQDF) rear.jpg](https://commons.wikimedia.org/wiki/File:Daihatsu_HIJET_CARGO_Deluxe%22SA_III%22_2WD_%28EBD-S321V-ZQDF%29_rear.jpg), Tokumeigakarinoaoshima, CC BY-SA 4.0
+- rocky: [Daihatsu Rocky Premium (5BA-A200S-GBVV) rear.jpg](https://commons.wikimedia.org/wiki/File:Daihatsu_Rocky_Premium_%285BA-A200S-GBVV%29_rear.jpg), Tokumeigakarinoaoshima, CC BY-SA 4.0

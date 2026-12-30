@@ -12,3 +12,12 @@ export const MAKERS = [
 ];
 export const COLOURS = [['white', 'White', 0xd3d6d8], ['pearl', 'Pearl', 0xc9c2b2], ['silver', 'Silver', 0x868c93], ['grey', 'Grey', 0x4d5359], ['black', 'Black', 0x0e1013], ['wine', 'Wine red', 0x70091c], ['red', 'Red', 0x960b15], ['blue', 'Blue', 0x0c2c6b], ['sky', 'Light blue', 0x3f6f94], ['green', 'Green', 0x143a29], ['bronze', 'Bronze', 0x573e29], ['orange', 'Orange', 0xa8410a]];
 export const model = id => { for (const m of MAKERS) for (const x of m[1]) if (x.id === id) return x; return null; }, maker = id => { const m = MAKERS.find(m => m[1].some(x => x.id === id)); return m && !/^(Other|My|Kia)/.test(m[0]) ? m[0] : ''; }, colour = id => (COLOURS.find(c => c[0] === id) || COLOURS[0])[2];
+
+// Real rear photos: all free to use when the photographer is named. They were cut out and recoloured, the Alto also straightened.
+const TK = 'Tokumeigakarinoaoshima', SA = 'CC BY-SA 4.0';
+export const PICS = {
+  alto: [TK, 'CC0', 'Suzuki ALTO S (HA36S) rear.JPG'], wagonr: [TK, SA, 'Suzuki WAGON R HYBRID FZ Limited (DAA-MH55S-WFZB-LAJ).jpg'], swift: [TK, SA, 'Suzuki SWIFT XR Limited (DBA-ZC83S-VBGE-SJM) rear.jpg'],
+  corolla: ['Own picture', '', 'Added by the owner of this app'], aqua: ['Mariordo (Mario Roberto Durán Ortiz)', SA, 'Toyota Prius c WAS 2017 1599.jpg'],
+  city: ['Bindydad123', SA, '2018 Honda City Hybrid (89).jpg'], civic: [TK, SA, 'Honda CIVIC SEDAN (FC) PROTOTYPE (5).jpg'], brv: ['RichardSummersault', 'CC0', 'Honda BR-V (Rear), Jakarta, Indonesia.jpg'],
+  mira: [TK, SA, 'The rearview of Daihatsu Mira e-S L"SA III" 2WD (DBA-LA350S).jpg'], hijet: [TK, SA, 'Daihatsu HIJET CARGO Deluxe"SA III" 2WD (EBD-S321V-ZQDF) rear.jpg'], rocky: [TK, SA, 'Daihatsu Rocky Premium (5BA-A200S-GBVV) rear.jpg']
+};
