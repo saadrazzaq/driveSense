@@ -22,4 +22,4 @@
 <div id="toast" role="status"></div><script>
 // Plain old JavaScript on purpose: it must run even where the app itself cannot.
 setTimeout(function(){if(window.HR)return;var m=/Chrome\/(\d+)/.exec(navigator.userAgent),v=m?m[1]:'?';document.getElementById('hello').innerHTML='<b style="font-size:40px">DriveSense cannot start here</b><span style="font-size:22px;max-width:760px;text-align:center;line-height:1.5">This panel uses an old version of Android System WebView ('+v+'). It needs version 61 or newer. Update "Android System WebView" or "Chrome" in the Play Store, then open DriveSense again.</span>';try{App.log('js_error','page did not start, WebView '+v)}catch(e){}},9000);
-</script><script src="app.js"></script></body></html>
+</script><script src="cars/list.js"></script><script src="app.js"></script></body></html>
