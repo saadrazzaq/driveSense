@@ -1,11 +1,9 @@
 package com.msr.hamraah;
 import android.content.*;
+/** Runs when the panel has started, or when the key is turned on a panel that only slept. */
 public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
-        String a = String.valueOf(i.getAction()); if (!a.startsWith("android.intent.action.")) return;
-        Logs.event(c, "boot", a);
-        if (Prefs.num(c, "boot", 1) == 0) return;
-        DriveService.start(c);
-        try { c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { Logs.event(c, "boot", "screen not opened: " + e.getMessage()); }
+        String a = String.valueOf(i.getAction()); if (!a.startsWith("android.intent.action.") && !Wake.keyOn(a)) return;
+        Logs.event(c, "boot", a); DriveService.start(c); if (!a.endsWith("MY_PACKAGE_REPLACED")) Starter.open(c, a);
     }
 }

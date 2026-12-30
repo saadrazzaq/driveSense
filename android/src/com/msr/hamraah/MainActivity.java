@@ -135,6 +135,8 @@ public class MainActivity extends Activity implements DriveService.Watcher, Play
         @JavascriptInterface public void seek(int ms) { Player.get(MainActivity.this).seek(ms); songTime = 0; soon(); }
         @JavascriptInterface public void findSongs() { Player.get(MainActivity.this).search(); }
         @JavascriptInterface public void media(String k) { MainActivity.this.media(k); }
+        @JavascriptInterface public String starts() { return "{\"home\":" + Starter.home(MainActivity.this) + ",\"ok\":" + Starter.allowed(MainActivity.this) + "}"; }
+        @JavascriptInterface public void allowStart() { try { startActivity(new Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION", Uri.parse("package:" + getPackageName()))); } catch (RuntimeException e) { settings("android.settings.action.MANAGE_OVERLAY_PERMISSION", "This panel has no page for it. Use Set as home instead."); } }
         @JavascriptInterface public void home() { settings(Settings.ACTION_HOME_SETTINGS, "Press the Home button and choose DriveSense, then Always."); }
         @JavascriptInterface public void access() { settings("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", "This panel has no page for it. The music buttons still work."); }
         @JavascriptInterface public void pickPhoto() {
