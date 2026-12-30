@@ -8,7 +8,13 @@ Android 5.0 and newer.
 
 ![DriveSense](docs/preview.png)
 
-**Install:** open [release/DriveSense.apk](release/DriveSense.apk) on the car panel.
+**Install:** [release/DriveSense.apk](release/DriveSense.apk) for the Toyota Raize, [release/DriveSense-Cars.apk](release/DriveSense-Cars.apk) for all other cars.
+
+## Two apps
+- **DriveSense.apk** is for the Toyota Raize and shows the real car.
+- **DriveSense-Cars.apk** is for all other cars. It asks for the model, colour, gearbox, hybrid, and lane or collision assist at the first start, and shows only what fits: no P N D for a manual, no lane assist where there is none. The cars are drawn from code in the proportions of each model. They are not copies of the makers' designs and carry no badges.
+
+Both come from the same source. `android/build.sh` builds them after `web/build.sh`.
 
 ## What it records
 Everything stays on the panel, in `Download/DriveSense`.

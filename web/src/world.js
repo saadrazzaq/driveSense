@@ -1,15 +1,11 @@
 // The scenes: night city, dusk road, clear road and studio. Everything is drawn from code.
 import * as T from 'three';
 import { makeCar } from './car.js';
+import { model, colour } from './models.js';
 import { Live } from './live.js';
 import { Signs } from './signs.js';
-import backC from './car/back-col.jpg';
-import backM from './car/back-mask.png';
+import PHOTOS from 'car-photos';
 import CAMS from './car/cams.json';
-import frontC from './car/front34-col.jpg';
-import frontM from './car/front34-mask.png';
-import rearC from './car/rear34-col.jpg';
-import rearM from './car/rear34-mask.png';
 // colours of the photo in each scene: tint, lamps, street light
 const GRADE = { live: [1.10, 1.08, 1.09, .5, 0], city: [1.04, 1.0, 1.05, .8, .55], dusk: [1.10, 1.03, 1.04, .4, 0], clear: [1.12, 1.12, 1.12, .1, 0], studio: [1.04, 1.0, 1.10, .5, 0], liquid: [1.10, .98, 1.04, .7, 0], carbon: [1.0, 1.0, 1.04, .8, 0], pearl: [1.14, 1.12, 1.12, .2, 0] };
 T.ColorManagement.enabled = false;
@@ -189,7 +185,7 @@ void main(){ground();float r=length(p.xz),z=p.z,x=p.x+uScroll,far=smoothstep(27.
   photos() {
     { const t = new T.Texture(); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; this.pt = { value: t }; this.pk = { value: 0 }; }
     const g = new T.PlaneGeometry(1, 1); this.top = new T.Scene(); this.flat = new T.OrthographicCamera(0, 1, 1, 0, -1, 1);
-    for (const [n, c, m] of [['front34', frontC, frontM], ['rear34', rearC, rearM], ['back', backC, backM]]) {
+    for (const [n, c, m] of PHOTOS) {
       const tex = src => { const t = new T.Texture(); t.generateMipmaps = false; t.minFilter = T.LinearFilter; const i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; t.ok = 1; if (this.onphoto) this.onphoto(); }; i.src = src; return t; };
       const u = { col: { value: tex(c) }, msk: { value: tex(m) }, tint: { value: new T.Vector3(1, 1, 1) }, lampK: this.u.lampU, tl: this.u.tl, tr: this.u.tr, brake: this.u.brake, spin: { value: 0 }, sweep: { value: 0 }, uScroll: this.u.uScroll, pm: { value: plane(n, CAMS[n]) }, pt: this.pt, pk: this.pk, roll: { value: 0 }, fast: { value: 0 } };
       const q = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, transparent: true, depthTest: false, depthWrite: false, vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: n === 'back' ? BACK : `precision highp float;varying vec2 v;${PLATE}uniform sampler2D col,msk;uniform vec3 tint;uniform float lampK,brake,spin,sweep,uScroll,tl,tr;
@@ -215,7 +211,9 @@ void main(){vec4 m=texture2D(msk,v);if(m.r<.01)discard;vec3 a=texture2D(col,vec2
 float lay(vec2 q,float s,float f){q.x+=q.y*(.10+v*.05)*sign(q.x+.001);q*=vec2(s,s*.16);q.y+=t*f;vec2 i=floor(q);float r=h(i);q.y+=r*3.;i=floor(q);vec2 l=fract(q);r=h(i+7.);float x=.15+.7*h(i+3.);return step(1.-k*.55,r)*smoothstep(.045,.0,abs(l.x-x))*smoothstep(.0,.25,l.y)*smoothstep(.95,.4,l.y);}
 void main(){vec2 q=vec2(p.x*a,p.y);float c=lay(q,17.,4.2)*.55+lay(q+3.1,27.,5.4)*.38+lay(q+8.7,42.,6.6)*.24;gl_FragColor=vec4(mix(vec3(.35,.40,.48),vec3(.82,.88,1.),dark),c*(.55+k*.4));}` })); q.frustumCulled = false; this.drops = new T.Scene(); this.drops.add(q); }
   after(dt, s) { if (!this.rain || this.L.st) return; const w = this.wet; w.t.value = (w.t.value + dt * (1 + s * .03)) % 1000; w.k.value = this.rain; w.v.value = Math.min(3, s / 8); w.dark.value = this.day ? 0 : 1; this.r.render(this.drops, this.flat); }
-  model() { if (this.car) return; this.car = makeCar(this.texSize, this.u); this.scene.add(this.car); this.mirror = this.car.clone(true); this.mirror.scale.y = -1; this.scene.add(this.mirror); }
+  model() { if (this.car && !this.fresh) return; this.fresh = false; const was = this.car; if (was) { this.scene.remove(was, this.mirror); was.free(); } const m = this.which || model('raize'); this.car = makeCar(this.texSize, this.u, m, this.paint === undefined ? 0x70091c : this.paint, { pt: this.pt, pk: this.pk }); this.scene.add(this.car); this.mirror = this.car.clone(true); this.mirror.scale.y = -1; this.mirror.traverse(o => { if (o.isMesh) o.renderOrder = .5; }); this.scene.add(this.mirror); this.sh.scale.set(m.L / 4, 1, m.W / 1.7); }
+  /** Another model or colour. */
+  choose(id, col) { const m = model(id), p = colour(col); if (!m) return; const same = this.which === m; this.which = m; this.paint = p; if (same && this.car && !this.fresh) this.car.paint(p); else { this.fresh = true; if (!this.real) this.model(); } if (this.mode) this.look(this.mode); }
   board(list, icon) { if (!this.signs) { if (!list.length) return; this.signs = new Signs(this.scene, icon); } const b = this.bendT * .0032; this.signs.set(this.L.st ? [] : list.map(e => [e[0], e[1], this.mode === 'live' ? e[2] : e[2] + b * Math.max(0, e[1]) ** 2]), this.day ? 1 : .88, this.mode === 'live' ? .74 : 1); }
   setReal(on) { this.real = on; if (!on) this.model(); if (this.mode) this.look(this.mode); }
   // the higher view: the camera climbs, the tyres stay where they are
@@ -243,13 +241,13 @@ void main(){vec2 q=vec2(p.x*a,p.y);float c=lay(q,17.,4.2)*.55+lay(q+3.1,27.,5.4)
   draw(s, turn, brake, dt, spin, shift) {
     const u = this.u, l = this.L, c = this.cam, st = l.st; if (this.mode === 'liquid') u.uT.value = (u.uT.value + dt * (.16 + Math.min(.5, s * .014))) % 1000; u.fogF.value = l.far * (1 - (st ? 0 : this.fog * .62 + this.rain * .2)); if (this.fog && !st) u.fogC.value.set(l.fog).lerp(C(this.day ? 0xe4e7ea : this.mode === 'live' ? 0x2c3647 : this.mode === 'dusk' ? 0x9b8a9c : 0x3a3a46), this.fog * .75); else u.fogC.value.set(l.fog); u.haze.value = st ? 0 : Math.min(.95, this.fog * .92 + this.rain * .25); if (!st) for (const n of ['sky0', 'sky1']) u[n].value.set(l[n]).lerp(u.fogC.value, this.fog * .8 + this.rain * .25); this.dist = (this.dist + s * dt) % (P * 840);
     u.uScroll.value = st ? 0 : this.dist % P; u.eScroll.value = st ? 0 : (this.dist * .16) % 1000; this.bendT += (turn - this.bendT) * Math.min(1, dt * 1.6); u.uBend.value = this.bendT * .0032; u.brake.value = brake; { const h = this.lights; u.lampU.value += (h.head - u.lampU.value) * Math.min(1, dt * 9); u.tl.value = h.left; u.tr.value = h.right; u.uDrive.value = 0; } if (this.car) { const v = this.car.u; v.brake.value = brake; v.lamps.value = .2 + .8 * u.lampU.value; v.blink.value = 1; v.turnL.value = u.tl.value; v.turnR.value = u.tr.value; if (!this.real) u.uFront.value = 0; }
-    if (!this.real) if (!st) for (const w of this.car.wheels) w.rotation.z -= w.dir * s * dt / .335;
+    if (!this.real) if (!st) for (const w of this.car.wheels) w.rotation.z -= w.dir * s * dt / this.car.r;
     if (this.real) { /* a photo does not turn */ } else if (st) { this.car.rotation.y = this.mirror.rotation.y = this.sh.rotation.y = spin; } else { this.car.rotation.y = this.sh.rotation.y = -this.bendT * .10; if (this.photo) this.photo.rotation.y = -Math.PI / 2; }
     if (!this.real) this.car.position.y = st ? 0 : Math.sin(this.dist * .9) * .004 * Math.min(1, s / 8);
     { const v = s * 3.6; if (!this.high) this.up = false; else if (v > 40) this.up = true; else if (v < 32) this.up = false; this.lift += ((this.up ? 1 : 0) - this.lift) * Math.min(1, dt * .9); if (Math.abs(this.lift) < .002) this.lift = 0; }
     if (this.real) { this.sh.rotation.y = 0; this.place(dt, s); this.r.clear(); this.r.render(this.back, this.o); this.r.render(this.scene, c); this.r.render(this.top, this.flat); this.glowing(...this.spot); this.after(dt, s); return; }
     u.uHz.value = .548; c.matrixAutoUpdate = c.matrixWorldAutoUpdate = true;
-    c.fov = l.fov + (st ? 0 : Math.min(5, s * .16)); c.position.set(...l.cam); if (!st) c.position.z += this.bendT * .5; else if (c.aspect < 1.6) c.position.multiplyScalar(1.6 / c.aspect); c.lookAt(l.look[0], l.look[1], l.look[2] + (st ? 0 : this.bendT * 1.4));
+    c.fov = l.fov + (st ? 0 : Math.min(5, s * .16)); c.position.set(...l.cam); if (!st) { if (this.car && this.which) { const k = Math.max(.90, this.car.s.L / 4.3), v = this.mode === 'live'; c.position.set(-(v ? 7.6 : 6.3) * k - this.lift * 1.4, (v ? 3.7 : 2.55) * k + this.lift * 1.7, c.position.z); } } if (!st) c.position.z += this.bendT * .5; else { if (c.aspect < 1.6) c.position.multiplyScalar(1.6 / c.aspect); c.position.multiplyScalar(Math.max(.94, Math.max(this.car.s.L / 4.1, this.car.s.H / 1.72))); if (this.panel > 1.2) c.position.multiplyScalar(1.24); } c.lookAt(l.look[0], !st && this.car && this.which ? this.mode === 'live' ? .35 : 1.0 : l.look[1], l.look[2] + (st ? 0 : this.bendT * 1.4));
     c.setViewOffset(this.w, this.h, ((shift && shift[0] || 0) + .14 * this.panel) * this.w, (shift && shift[1] || 0) * this.h, this.w, this.h); c.updateProjectionMatrix();
     this.r.clear(); this.r.render(this.back, this.o); this.r.render(this.scene, c); this.after(dt, s);
   }
