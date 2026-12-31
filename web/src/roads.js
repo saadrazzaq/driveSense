@@ -1,5 +1,5 @@
 // Real roads from OpenStreetMap: which road the car is on, its limit, and what comes next. No screen code here, so it can be tested alone.
-export const TILE = .02, RANK = { motorway: 7, trunk: 6, primary: 5, secondary: 4, tertiary: 3, unclassified: 2, residential: 1, living_street: 1 };
+export const TILE = .02, RANK = { motorway: 7, trunk: 6, primary: 5, secondary: 4, tertiary: 3, unclassified: 2, residential: 1, living_street: 1, service: .5 };
 const R = Math.PI / 180, M = 111320, near = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 export const key = (la, lo) => Math.floor(la / TILE) + '_' + Math.floor(lo / TILE);
 /** One question for several neighbouring tiles, and its answer cut into those tiles again. */

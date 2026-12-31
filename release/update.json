@@ -1,12 +1,11 @@
 {
- "code": 23,
- "name": "2.9",
+ "code": 24,
+ "name": "3.0",
  "notes": [
-  "Real Map: the car no longer drives through houses on private lanes and in compounds",
-  "Lanes that are not on the map are remembered when you drive them",
-  "Map download is faster, and the roads around you come first",
-  "Calmer windows and shops at night"
+  "Real Map is now a clean map: big roads, corners, turns and names, no houses or trees",
+  "Your car is the pointer, and the view rises when you drive faster",
+  "The version with houses is still there: Settings, Streets and views"
  ],
- "raize": "0efd53860401f89d654f5037f0cd4da6daf09c053c4826dad1340aeb65fc0b58",
- "cars": "35e18a960e33ebffbeae2d288ed3068821b216e7c2c8486d2cbb665beccb8963"
+ "raize": "9f1721144b1d6e635513fa31ed52fc6e1773b64f3e5aa8070a8826f59c266589",
+ "cars": "04fa0fc486cf8bf5731df87d44baf08310c106e5f1a609f7d8b43680737848f1"
 }
