@@ -1,11 +1,12 @@
 {
- "code": 24,
- "name": "3.0",
+ "code": 25,
+ "name": "3.1",
  "notes": [
   "Real Map is now a clean map: big roads, corners, turns and names, no houses or trees",
   "Your car is the pointer, and the view rises when you drive faster",
-  "The version with houses is still there: Settings, Streets and views"
+  "The version with houses is still there: Settings, Streets and views",
+  "Smooth bends without thin gaps"
  ],
- "raize": "9f1721144b1d6e635513fa31ed52fc6e1773b64f3e5aa8070a8826f59c266589",
- "cars": "04fa0fc486cf8bf5731df87d44baf08310c106e5f1a609f7d8b43680737848f1"
+ "raize": "708f9c65c42a309873389e2f7233c1c1d742832719317f71faa762f6f748cba0",
+ "cars": "62e545ffdf54c45b2872002097f30889e38406313add2b0b35db04ceb36b804c"
 }
