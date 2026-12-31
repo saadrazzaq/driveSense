@@ -10,14 +10,16 @@ const PAVE = 2.6, SOIL = 1.4;
 const PLACE = `uniform vec4 uAt;uniform float uSide;vec2 put(vec2 q){vec2 d=q-uAt.xy;return vec2(d.x*uAt.z+d.y*uAt.w,d.y*uAt.z-d.x*uAt.w+uSide);}`;
 export class Live {
   constructor(w) {
-    this.w = w; this.at = { value: new T.Vector4(0, 0, 1, 0) }; this.side = { value: 1.9 }; const own = { uAt: this.at, uSide: this.side, sky1: w.u.sky1, sky0: w.u.sky0, roadC: w.u.roadC, walkC: w.u.walkC, lineC: w.u.lineC, lampU: w.u.lampU, brake: w.u.brake, tl: w.u.tl, tr: w.u.tr, fogC: w.u.fogC, fogF: w.u.fogF }; for (const k of ['nz', 'fx', 'envT', 'envK', 'envR', 'gLift', 'gGain', 'gSC', 'wet', 'day']) own[k] = w.u[k];
+    this.w = w; this.at = { value: new T.Vector4(0, 0, 1, 0) }; this.side = { value: 1.9 }; this.off = { value: 0 }; const own = { uOff: this.off, uAt: this.at, uSide: this.side, sky1: w.u.sky1, sky0: w.u.sky0, roadC: w.u.roadC, walkC: w.u.walkC, lineC: w.u.lineC, lampU: w.u.lampU, brake: w.u.brake, tl: w.u.tl, tr: w.u.tr, fogC: w.u.fogC, fogF: w.u.fogF }; for (const k of ['nz', 'fx', 'envT', 'envK', 'envR', 'gLift', 'gGain', 'gSC', 'wet', 'day']) own[k] = w.u[k];
     this.g = new T.Group(); this.g.visible = false; const mat = (v, f, o = {}) => new T.ShaderMaterial({ uniforms: own, vertexShader: v, fragmentShader: graded('uniform vec3 fogC;uniform float fogF,wet,day;' + NOISE_GL + ENV_GL + 'float far(float d){return 1.-exp(-d*d/(fogF*fogF)*2.2);}' + f), transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, ...o });
     const gg = new T.PlaneGeometry(1400, 1400); gg.rotateX(-Math.PI / 2);
-    const ground = new T.Mesh(gg, mat(`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`, `varying vec3 p;uniform vec4 uAt;uniform float uSide;uniform vec3 walkC;${LIGHT}
+    const ground = new T.Mesh(gg, mat(`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`, `varying vec3 p;uniform vec4 uAt;uniform float uSide,uOff;uniform vec3 walkC,roadC;${LIGHT}
 void main(){vec2 d=vec2(p.x,p.z-uSide);vec2 q=vec2(d.x*uAt.z-d.y*uAt.w,d.x*uAt.w+d.y*uAt.z)+uAt.xy;float r=distance(p,cameraPosition),n1=smoothstep(40.,6.,r);
  // dry earth: sand, dust, stones and patches of thin grass
  vec4 b=texture2D(nz,q*.0061),m=texture2D(nz,q*.031),f=fx>.5?texture2D(nz,q*.21):m;vec3 c=walkC*(.72+.34*b.r+.22*m.r);float gr=smoothstep(.50,.72,b.r*.55+m.g*.12+m.r*.40);c=mix(c,walkC*vec3(.62,.80,.50),gr*(.35+.5*f.r)*.8);c*=mix(1.,.70+.52*f.a,n1*.55)*mix(1.,.84+.30*f.g,n1);if(fx>1.5)c*=1.-.16*texture2D(nz,q*.043).b*n1;
- c+=pools(p.xz)*.55;gl_FragColor=vec4(mix(c,fogC,far(r)),1.);}`)); ground.frustumCulled = false; ground.renderOrder = .1;
+ // no road on the map here: a plain lane under the car, the way it is going
+ float ln=uOff*smoothstep(4.6,3.0,abs(p.z)+m.r*.8)*smoothstep(75.,30.,abs(p.x));c=mix(c,mix(roadC,walkC,.22)*mix(1.5,1.,day)*(.70+.26*b.r+.24*m.r)*mix(1.,.76+.44*f.a,n1*.6),ln);
+ c+=pools(p.xz)*mix(.55,1.,ln);gl_FragColor=vec4(mix(c,fogC,far(r)),1.);}`)); ground.frustumCulled = false; ground.renderOrder = .1;
     // side: metres from the middle, along the road, half width, kind: 0 edge, 1 small, 2 middle, 3 large, 4 the way ahead
     // kinds below 1: 0 dusty shoulder of a small street, .5 kerb and pavement of a large one
     this.road = new T.Mesh(new T.BufferGeometry(), mat(PLACE + `attribute vec4 a;attribute float mk;varying vec4 s;varying float m,d;varying vec2 h,g;void main(){s=a;m=mk;g=position.xy;h=put(position.xy);vec4 w=vec4(h.x,0.,h.y,1.);d=distance(w.xyz,cameraPosition);gl_Position=projectionMatrix*viewMatrix*w;}`, `varying vec4 s;varying float m,d;varying vec2 h,g;uniform vec3 roadC,walkC,lineC;${LIGHT}
@@ -50,7 +52,7 @@ void main(){vec3 c;float A=1.,aa=.0022*d+.02,n1=smoothstep(34.,5.,d),near=smooth
   put(mesh, o) { const g = new T.BufferGeometry(), n = o.p.length / 2, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = o.p[i * 2]; p[i * 3 + 1] = o.p[i * 2 + 1]; } g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('a', new T.BufferAttribute(new Float32Array(o.a), 4)); g.setAttribute('mk', new T.BufferAttribute(new Float32Array(o.m), 1)); g.setIndex(new T.BufferAttribute(n > 65535 ? new Uint32Array(o.i) : new Uint16Array(o.i), 1)); mesh.geometry.dispose(); mesh.geometry = g; mesh.visible = o.i.length > 0; }
   build(r, la, lo) {
     const here = [la * 1e6, lo * 1e6]; this.kx = M * 1e-6; if (!this.o || Math.hypot((here[0] - this.o[0]) * this.kx, (here[1] - this.o[1]) * this.ky) > 3000) { this.o = here; this.ky = this.kx * Math.cos(la * R); this.scene.full = 0; this.scene.c = null; this.scene.job = null; } this.mid = here; this.wayKey = null; const vis = [], D = REACH / this.kx, E = REACH / this.ky;
-    for (const w of r.ways.values()) if (w.b[1] > here[0] - D && w.b[0] < here[0] + D && w.b[3] > here[1] - E && w.b[2] < here[1] + E) vis.push(w); vis.sort((a, b) => a.r - b.r); const o = { p: [], a: [], m: [], i: [] }, L = [];
+    for (const w of [...r.ways.values(), ...(r.own || [])]) if (w.b[1] > here[0] - D && w.b[0] < here[0] + D && w.b[3] > here[1] - E && w.b[2] < here[1] + E) vis.push(w); vis.sort((a, b) => a.r - b.r); const o = { p: [], a: [], m: [], i: [] }, L = [];
     for (const w of vis) { // lane lines stop short of every junction
       const pts = [], mk = []; let last = null; for (let i = 0; i < w.x.length; i++) { const q = this.xy(w.x[i], w.y[i]), J = (r.join.get(w.x[i] + ',' + w.y[i]) || []).some(v => v[0] !== w && !(v[0].n && v[0].n === w.n)) ? 0 : 1; if (last) { const d = Math.hypot(q[0] - last[0], q[1] - last[1]), at = (t, m) => { pts.push([last[0] + (q[0] - last[0]) * t, last[1] + (q[1] - last[1]) * t]); mk.push(m); }; if (d > 22) { if (!last[2]) { at(8 / d, 0); at(9 / d, 1); } if (!J) { at(1 - 9 / d, 1); at(1 - 8 / d, 0); } } else if (!last[2] || !J) { mk[mk.length - 1] = 0; } } pts.push(q); mk.push(J); last = [q[0], q[1], J]; }
       L.push([w, pts, mk]); }
@@ -59,11 +61,12 @@ void main(){vec3 c;float A=1.,aa=.0022*d+.02,n1=smoothstep(34.,5.,d),near=smooth
   }
   /** r: roads, p: { la, lo, b }, A: the way ahead, w: the road under the car */
   update(r, p, A, w, dt) {
-    if (!p) return; const far = this.o ? Math.hypot((p.la * 1e6 - this.mid[0]) * this.kx, (p.lo * 1e6 - this.mid[1]) * this.ky) : 1e9, k = r.stamp + '/' + r.ways.size; if (far > 280 || k !== this.key) { this.key = k; this.build(r, p.la, p.lo); }
+    if (!p) return; const far = this.o ? Math.hypot((p.la * 1e6 - this.mid[0]) * this.kx, (p.lo * 1e6 - this.mid[1]) * this.ky) : 1e9, k = r.stamp + '/' + r.ways.size + '/' + (r.ownAt || 0); if (far > 280 || k !== this.key) { this.key = k; this.build(r, p.la, p.lo); }
     const q = this.xy(p.la * 1e6, p.lo * 1e6); this.at.value.set(q[0], q[1], Math.cos(p.b * R), Math.sin(p.b * R)); // houses and trees follow in small slices; the sky turns with the car
     const u = this.w.u, fxq = this.w.fxq, D = this.scene; if (this.w.bare) { if (D.full) { D.full = 0; D.look(true, 0); } D.job = null; D.c = null; this.grow = true; } else if (this.grow || D.c && Math.hypot(q[0] - D.c[0], q[1] - D.c[1]) > 95 && !D.job) { const c = [q[0], q[1]]; this.grow = false; D.start(this.L, this.places, wide, c, fxq > 1 ? 330 : fxq > 0 ? 270 : 210); }
     D.run(D.full ? 3 : 9); D.look(this.w.day, fxq); { const a = p.b * R, L = this.w.fxs.turn || 0; u.skyR.value = L + p.b / 360; u.envR.value = L + p.b / 360; const n = .4, e = .45; this.sun.value.set(n * Math.cos(a) + e * Math.sin(a), .8, e * Math.cos(a) - n * Math.sin(a)); }
-    const s = w ? wide(w) / 4 : 0; this.side.value += (s - this.side.value) * Math.min(1, dt * 1.5);
+    { const t = p.on === undefined ? 0 : p.on > .6 ? 0 : 1; this.off.value += Math.max(-dt / 1.6, Math.min(dt / .9, t - this.off.value)); }
+    const s = w && this.off.value < .5 ? wide(w) / 4 : 0; this.side.value += (s - this.side.value) * Math.min(1, dt * 1.5);
     if (A !== this.wayKey) { this.wayKey = A; const o = { p: [], a: [], m: [], i: [] }; if (A && w && A.P.length > 1) { const l = A.P.filter(q => q[2] < 340).map(q => this.xy(q[0], q[1])); if (l.length > 1) { const d = Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) || 1; l.unshift([l[0][0] - (l[1][0] - l[0][0]) / d * 90, l[0][1] - (l[1][1] - l[0][1]) / d * 90]); } this.band(o, l, wide(w) / 2, 4); } this.put(this.way, o); }
   }
   /** Place of a map point: ahead and to the right of the car. */

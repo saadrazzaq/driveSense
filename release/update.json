@@ -1,12 +1,12 @@
 {
- "code": 22,
- "name": "2.8",
+ "code": 23,
+ "name": "2.9",
  "notes": [
-  "Match lights with the car: headlights, brake and indicators, live, in Settings",
-  "The brake light uses the motion sensor of the panel, if it has one",
-  "Streets and views: houses and trees or roads only, and Google satellite, Street View and 3D at your place",
-  "Real Map: steady position and realistic streets"
+  "Real Map: the car no longer drives through houses on private lanes and in compounds",
+  "Lanes that are not on the map are remembered when you drive them",
+  "Map download is faster, and the roads around you come first",
+  "Calmer windows and shops at night"
  ],
- "raize": "b1896a2641cb2fc76a4a3adf4d8d48fe770ccf515be5b1e024ab7f79523051d4",
- "cars": "651c72e61b01b29925839b47adc70bc589b47d196fc91d80fa25b0b767734fe3"
+ "raize": "0efd53860401f89d654f5037f0cd4da6daf09c053c4826dad1340aeb65fc0b58",
+ "cars": "35e18a960e33ebffbeae2d288ed3068821b216e7c2c8486d2cbb665beccb8963"
 }
