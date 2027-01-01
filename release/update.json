@@ -1,10 +1,10 @@
 {
- "code": 26,
- "name": "3.2",
+ "code": 27,
+ "name": "3.3",
  "notes": [
-  "Date and time: from GPS, from the panel or set by hand, in Settings",
-  "Pakistan time zone, and 12 or 24 hours"
+  "Real Map: the car stays on the road line, also when GPS is some metres wrong",
+  "Where the map has no road, your way is drawn as a lane under the car"
  ],
- "raize": "582efffafc004f1b4cfc3f7205b08d0b3fc95f595716afdc867b9cce66dbf391",
- "cars": "b4c836dae9171c67a253b42fb69c0d1ae441a25d1d1ed45e13d8e69dc3c97ab0"
+ "raize": "76f5c695aacc0cefaa578f21d0f3b0086797947e74bfa46897220bbe668e1697",
+ "cars": "dc53fc0154bf76db8b7cd5755aece18bca6508503ab9c1203cf91ff9562cc92b"
 }
