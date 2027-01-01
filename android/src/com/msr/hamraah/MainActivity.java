@@ -87,7 +87,7 @@ public class MainActivity extends Activity implements DriveService.Watcher, Play
     /** Everything the screen may ask for. */
     final class Bridge {
         @JavascriptInterface public String prefs() { return Prefs.json(MainActivity.this); }
-        @JavascriptInterface public void savePrefs(String j) { try { new JSONObject(j); } catch (JSONException e) { return; } Prefs.of(MainActivity.this).edit().putString("ui", j).apply(); DriveService.settingsChanged = true; }
+        @JavascriptInterface public void savePrefs(String j) { try { new JSONObject(j); } catch (JSONException e) { return; } Prefs.of(MainActivity.this).edit().putString("ui", j).apply(); Prefs.clock(MainActivity.this); DriveService.settingsChanged = true; }
         @JavascriptInterface public String signals() { return Signals.get(MainActivity.this).json(); }
         @JavascriptInterface public void calib(final String n, final String what) { main.post(new Runnable() { public void run() { Signals.get(MainActivity.this).calib(n, what, new Signals.Result() { public void say(String j) { js("HR.cal(" + j + ")"); } }); } }); }
         /** Opens Google's own app at this place. */
@@ -149,6 +149,9 @@ public class MainActivity extends Activity implements DriveService.Watcher, Play
         @JavascriptInterface public void media(String k) { MainActivity.this.media(k); }
         @JavascriptInterface public String starts() { return "{\"home\":" + Starter.home(MainActivity.this) + ",\"ok\":" + Starter.allowed(MainActivity.this) + "}"; }
         @JavascriptInterface public void allowStart() { try { startActivity(new Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION", Uri.parse("package:" + getPackageName()))); } catch (RuntimeException e) { settings("android.settings.action.MANAGE_OVERLAY_PERMISSION", "This panel has no page for it. Use Set as home instead."); } }
+        @JavascriptInterface public void dateSettings() { settings(Settings.ACTION_DATE_SETTINGS, "This panel has no page for date and time."); }
+        /** Our own clock: gps, panel or hand with the time in ms. Gives back the difference to the panel. */
+        @JavascriptInterface public double setClock(String how, double utc) { if (!how.equals("")) { Clock.set(how, (long) utc, System.currentTimeMillis()); Prefs.keepClock(MainActivity.this); Logs.event(MainActivity.this, "clock", "set to " + how); } else Prefs.clock(MainActivity.this); return Clock.now() - System.currentTimeMillis(); }
         @JavascriptInterface public void home() { settings(Settings.ACTION_HOME_SETTINGS, "Press the Home button and choose DriveSense, then Always."); }
         @JavascriptInterface public void access() { settings("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", "This panel has no page for it. The music buttons still work."); }
         @JavascriptInterface public void pickPhoto() {

@@ -1,12 +1,10 @@
 {
- "code": 25,
- "name": "3.1",
+ "code": 26,
+ "name": "3.2",
  "notes": [
-  "Real Map is now a clean map: big roads, corners, turns and names, no houses or trees",
-  "Your car is the pointer, and the view rises when you drive faster",
-  "The version with houses is still there: Settings, Streets and views",
-  "Smooth bends without thin gaps"
+  "Date and time: from GPS, from the panel or set by hand, in Settings",
+  "Pakistan time zone, and 12 or 24 hours"
  ],
- "raize": "708f9c65c42a309873389e2f7233c1c1d742832719317f71faa762f6f748cba0",
- "cars": "62e545ffdf54c45b2872002097f30889e38406313add2b0b35db04ceb36b804c"
+ "raize": "582efffafc004f1b4cfc3f7205b08d0b3fc95f595716afdc867b9cce66dbf391",
+ "cars": "b4c836dae9171c67a253b42fb69c0d1ae441a25d1d1ed45e13d8e69dc3c97ab0"
 }

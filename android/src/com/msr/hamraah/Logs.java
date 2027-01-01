@@ -6,7 +6,7 @@ final class Logs {
     private static final long KEEP_MS = 90L * 86400000L, KEEP_BYTES = 300L << 20;
     private static Handler io; private static FileOutputStream trip; private static long synced; private static File root;
     private static synchronized Handler io() { if (io == null) { HandlerThread t = new HandlerThread("logs"); t.start(); io = new Handler(t.getLooper()); } return io; }
-    static String stamp(String f) { return new SimpleDateFormat(f, Locale.US).format(new Date()); }
+    static String stamp(String f) { SimpleDateFormat d = new SimpleDateFormat(f, Locale.US); d.setTimeZone(Clock.zone); return d.format(new Date(Clock.now())); }
     static synchronized File dir(Context c) {
         if (root != null && root.canWrite()) return root;
         File d = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), f = new File(d, "DriveSense"), old = new File(d, "HamRaah");
